@@ -10,7 +10,7 @@
 
 ```toml
 [dependencies]
-  cjdiag = { git = "https://gitcode.com/A72316/cjdiag.git", tag = "v0.3.0" }
+  cjdiag = { git = "https://gitcode.com/A72316/cjdiag.git", tag = "v0.4.0" }
 ```
 
 完全离线时，解压源码并把依赖改成 `cjdiag = { path = "../cjdiag" }`。库只用仓颉标准库，无需下载模型或文档包。
@@ -59,6 +59,7 @@ main() {
 - [BM25 检索与自定义文档](docs/bm25.md)
 - [26 类中文解释与可编译的小例子](docs/guidance.md)
 - [编辑器诊断与 UTF-16 高亮范围](docs/editor.md)
+- [导出 SARIF 2.1.0 报告](docs/sarif.md)及[转换程序](examples/export)
 - [按签名、参数和对象类型选择 API](docs/signatures.md)及[独立示例](examples/lookup)
 - [开发和验证记录](docs/cjdiag-progress.md)
 

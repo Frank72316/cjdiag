@@ -60,3 +60,7 @@ func printResult(source: String, stderr: String, exitCode: Int64): Unit {
 用 `let result = parseDiagnostics(raw, exitCode)` 解析一次，复用 `let analyzer = OfflineAnalyzer()`，然后逐个文件调用 `analyzer.analyze(source, file, result)`。默认索引只覆盖仓颉 1.0.5 的部分常见接口，详见[内置目录](starter.md)。
 
 使用其他 SDK 版本或自定义 API 时，传入 `OfflineAnalyzer(catalog)` 替换默认目录，其中 `catalog` 是 `Array<ApiEntry>`。需要同时检索自己的正文、保留普通检索初排或做类型对照时，可直接组合 [Bm25Index](bm25.md) 和 [SignatureIndex](signatures.md)。
+
+## 5. 报错只标了首字母时
+
+某些未声明标识符的编译器范围只占一个字节。例如 `println(tickets)` 可能只标出 `t`。`issue.identifier` 仅在报错中写明的名字与源码中该位置起始的完整词相符时返回 `tickets`。换过源码、词法分析不支持或没有明确名字时返回空字符串。`issue.span` 和 `view.editorJson` 仍保留原范围和位置回退规则。

@@ -64,3 +64,19 @@ func testBadPositionKeepsTextOnly(): Unit {
     @Expect(view.editorJson, "[]")
     @Expect(view.signatures.ids.size, 0)
 }
+
+@Test
+func testNameRequiresCompilerAndTokenAgreement(): Unit {
+    let raw = "{\"Diags\":[{\"DiagKind\":\"sema_undeclared_identifier\",\"Severity\":\"error\"," +
+        "\"Message\":\"undeclared identifier '未定义'\",\"Location\":{\"File\":\"a.cj\",\"Line\":1,\"Column\":9}," +
+        "\"MainHint\":{\"Range\":{\"Begin\":{\"File\":\"a.cj\",\"Line\":1,\"Column\":9}," +
+        "\"End\":{\"File\":\"a.cj\",\"Line\":1,\"Column\":10}}}}],\"Num\":{\"Errors\":1}}"
+    let analyzer = OfflineAnalyzer([])
+    let view = analyzer.analyze("println(未定义)", "a.cj", raw, 1)
+    @Expect(view.primary.getOrThrow().identifier, "未定义")
+    @Expect(view.primary.getOrThrow().span.getOrThrow().fromHint, false)
+    let stale = analyzer.analyze("println(未定义名字)", "a.cj", raw, 1)
+    @Expect(stale.primary.getOrThrow().identifier, "")
+    let comment = analyzer.analyze("//      未定义", "a.cj", raw, 1)
+    @Expect(comment.primary.getOrThrow().identifier, "")
+}

@@ -17,3 +17,9 @@
 `aa0cf89f114ef8d5fc6f0aee7f4a8f28d7c51382` 于北京时间 21:16:42 创建，GitCode 和 GitHub 已同步，标签 `v0.2.0` 指向同一提交。[Linux 检查](https://github.com/Frank72316/cjdiag/actions/runs/52114265484)于 21:16:56 创建，结果成功。Doctor 已通过[独立消费者检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52114465493)。
 
 本次提交增加单次调用入口、42 条签名和真实编译器交叉检查。Windows 本机预检见[共同开发记录](cjdiag-progress.md)。
+
+## 2026-12-27 · 编辑器与 CI 的报告保持一致
+
+`50daefb7663ac07f1e14ef6c8921e696952d176b` 于北京时间 21:22:01 创建，GitCode 和 GitHub 已同步，两端 `v0.3.0` 指向同一提交。[Linux 检查](https://github.com/Frank72316/cjdiag/actions/runs/52114906102)于 21:22:15 创建，结果成功，含单元测试、示例和真实 cjc 调用。独立的新工程从 GitCode 使用标签拉取后成功运行。
+
+本节所在提交加入 SARIF 导出、完整标识符核对和转换程序，原始编译器位置不变。

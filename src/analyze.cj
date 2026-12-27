@@ -4,7 +4,36 @@ import std.collection.*
 
 /** One issue from the selected file. Its source line is available only for valid coordinates. */
 public class Issue {
-    Issue(public let diagnostic: Diagnostic, public let advice: Guidance, public let span: ?SourceRange) {}
+    Issue(public let diagnostic: Diagnostic, public let advice: Guidance, public let span: ?SourceRange,
+          public let identifier: String) {}
+}
+
+// Some cjc undeclared-name hints span one byte, even on a multi-byte name.
+// Keep the compiler range intact and expose a name only if the source agrees.
+private func confirmedNames(source: String, file: String, result: CompileResult): HashMap<Int64, String> {
+    let names = HashMap<Int64, String>()
+    for (d in result.diagnostics) {
+        if (d.file != file || d.code != "sema_undeclared_identifier" || d.severity != "error") { continue }
+        let tokens = SigTokens(source)
+        if (tokens.scan()) {
+            for (token in tokens.items) {
+                if (token.identifier) { names[token.start] = token.value }
+            }
+        }
+        break
+    }
+    names
+}
+
+private func confirmedName(index: SourceIndex, names: HashMap<Int64, String>, d: Diagnostic): String {
+    if (d.code == "sema_undeclared_identifier" && d.severity == "error") {
+        if (let Some(pos) <- index.locate(d.line, d.column)) {
+            if (let Some(name) <- names.get(pos.byteOffset)) {
+                if (d.message == "undeclared identifier '" + name + "'") { return name }
+            }
+        }
+    }
+    ""
 }
 
 /** A single-file view of one cjc invocation. The unfiltered status and diagnostics stay in result. */
@@ -46,12 +75,13 @@ public class OfflineAnalyzer {
             return Analysis(result, [], SignatureReport([], true, [], "tool_error"), "[]")
         }
         let positions = SourceIndex(source)
+        let names = confirmedNames(source, file, result)
         let matched = ArrayList<Diagnostic>()
         let issues = ArrayList<Issue>()
         for (d in result.diagnostics) {
             if (d.file != file || !["error", "warning", "note"].contains(d.severity)) { continue }
             let span = diagnosticRange(positions, file, d)
-            issues.add(Issue(d, guidance(d), span))
+            issues.add(Issue(d, guidance(d), span, confirmedName(positions, names, d)))
             if (span.isSome()) { matched.add(d) }
         }
         // Never suggest unrelated lexical matches as if they were confirmed API signatures.
