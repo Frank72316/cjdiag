@@ -1,0 +1,12 @@
+target/
+cjpm.lock
+*.exe
+*.dll
+*.so
+*.dylib
+*.a
+*.cjo
+.env*
+.idea/
+.vscode/
+.DS_Store

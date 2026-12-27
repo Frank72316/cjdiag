@@ -1,0 +1,29 @@
+name: cjdiag offline library
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify Cangjie SDK archive
+        run: bash scripts/install-ci-sdk.sh "$RUNNER_TEMP/sdk"
+      - name: Build, test and consume the library
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/sdk/cangjie/envsetup.sh"
+          cjc --version
+          cjpm build
+          cjpm test
+          for folder in examples/*; do
+            (cd "$folder" && cjpm run)
+          done
+          echo "Tested $GITHUB_SHA on Linux with Cangjie 1.0.5" >> "$GITHUB_STEP_SUMMARY"
