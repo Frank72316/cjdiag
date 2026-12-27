@@ -97,6 +97,7 @@ three 在这里会被当作变量名，而 count 需要 Int64 整数。如果你
 
 - [默认附带的常见 API 签名](docs/starter.md)
 - [UTF-8、UTF-16 与多行源码定位](docs/positions.md)
+- [网页与编辑器接入示例](adapters/README.md)，用原始字符串预览一处修改，保留 BOM、中文和 CRLF
 - [BM25 检索与自定义文档](docs/bm25.md)
 - [33 类中文解释与可编译的小例子](docs/guidance.md)
 - [编辑器诊断与 UTF-16 高亮范围](docs/editor.md)

@@ -7,14 +7,13 @@ Never run these example binaries. No calls to a model or network.
 import argparse
 from collections import Counter
 import json
-import os
 from pathlib import Path
-import shutil
-import subprocess
+import sys
 from tempfile import TemporaryDirectory
 
-ROOT = Path(__file__).resolve().parents[1]
-EXE = 'main.exe' if os.name == 'nt' else 'main'
+sys.dont_write_bytecode = True
+from repair_checks import command, build, apply
+
 CASES = []
 
 
@@ -317,39 +316,6 @@ case('array_untyped', 'main(){let ns=[1,"2",3];println(ns)}')
 case('array_wrong', 'main(){let ns:Array<UInt8> = [0,"256"];println(ns)}')
 case('array_math', 'main(){let ns:Array<Int64> = [1,three+1,2];println(ns)}')
 case('isolated_else', 'main(){\n    let x = 3\n    else {println(x)}\n}')
-
-
-def command(args, cwd):
-    return subprocess.run(args, cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True, timeout=90)
-
-
-def build(folder):
-    shutil.copytree(ROOT / 'src', folder / 'src', ignore=shutil.ignore_patterns('*_test.cj'))
-    shutil.copyfile(ROOT / 'cjpm.toml', folder / 'cjpm.toml')
-    inspector = folder / 'examples/inspect'
-    shutil.copytree(ROOT / 'examples/inspect', inspector, ignore=shutil.ignore_patterns('target', 'cjpm.lock'))
-    built = command(['cjpm', 'build', '--skip-script'], inspector)
-    if built.returncode:
-        raise RuntimeError((built.stdout + built.stderr).decode(errors='replace'))
-    return inspector / 'target/release/bin' / EXE
-
-
-def apply(source, edit):
-    """Use the public wire format as an editor with UTF-16 indexing would."""
-    lines = source.splitlines(keepends=True)
-
-    def at(position):
-        i, c = position['line'], position['character']
-        assert 0 <= i < len(lines) and 0 <= c <= len(lines[i].rstrip('\r\n').encode('utf-16-le')) // 2
-        prefix = lines[i].encode('utf-16-le')[:c * 2].decode('utf-16-le')
-        return sum(map(len, lines[:i])) + len(prefix)
-
-    a, b = at(edit['range']['start']), at(edit['range']['end'])
-    assert a <= b and source[a:b] == edit['before'], (source, edit)
-    if a == b:
-        assert edit['kind'] in {'close_delimiter', 'collection_import', 'close_quote', 'parameter_colon',
-                                'local_colon', 'return_colon', 'argument_comma', 'array_comma'} and edit['after'], edit
-    return source[:a] + edit['after'] + source[b:]
 
 
 def inspect_one(inspector, folder, spec, captures):

@@ -5,3 +5,7 @@
 ## 2026-12-27 · 新项目导入
 
 本轮的开发者检查、发现的问题和修订见[共同记录](cjdiag-progress.md)。`python3 scripts/check-examples.py` 使用临时目录和路径依赖重建 README 首例，运行 5 个跨项目示例并检查失败用例。发布后用 `python3 scripts/check-examples.py --published` 在新项目中验证 GitCode 标签依赖。Windows 可用 `py -3.10` 调用这两个命令。
+
+## 2026-12-28 · 编辑器接入复测
+
+[JavaScript 参考实现](../adapters/README.md)无需额外依赖，保留文件开头的标记和换行，识别内容变化并拒绝无效选区。开发验收同时使用 Python 与 JavaScript 独立按 UTF-16 还原。检查发现的偏移、修正与结果见[共同记录](cjdiag-progress.md)。仓颉库与命令行的实现未变化。

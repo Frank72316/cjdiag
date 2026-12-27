@@ -35,3 +35,10 @@ jobs:
         run: |
           source "$RUNNER_TEMP/sdk/cangjie/envsetup.sh"
           python3 scripts/check-repairs.py | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Check editor coordinates with alternate source layouts
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/sdk/cangjie/envsetup.sh"
+          node --test adapters/editor.test.mjs
+          python3 scripts/check-layout.py --interop "$RUNNER_TEMP/layout-inputs.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/check-editor.mjs "$RUNNER_TEMP/layout-inputs.json" | tee -a "$GITHUB_STEP_SUMMARY"

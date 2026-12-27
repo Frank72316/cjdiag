@@ -21,7 +21,7 @@
 | `evidence` | 按调用点列出 `line`、`column`、`owner`、`member`、`kind` 和 `hits`。每个候选含 `id`、`declaration` 和相对分数 `score` |
 | `fallbackReason` | 有签名匹配时为空。没有时说明放弃匹配的原因，见[签名说明](signatures.md) |
 
-编译器的 `line` 和 `column` 从 1 开始，列按 UTF-8 字节计。`range.start` 和 `range.end` 含零基的 `line` 与 UTF-16 `character`，右端不包含在选区内。`range.fromHint` 表示是否使用编译器的有效提示范围。主位置失效时 `range` 为 null。不要把显示宽度当成上述任何一种列号。
+编译器的 `line` 和 `column` 从 1 开始，列按 UTF-8 字节计。`range.start` 和 `range.end` 含零基的 `line` 与 UTF-16 `character`，右端不包含在选区内。`range.fromHint` 表示是否使用编译器的有效提示范围。主位置失效时 `range` 为 null。不要把显示宽度当成上述任何一种列号。若字符串开头保留 U+FEFF，第一行的第 0 列在这个标记之后。可以用 [JavaScript 示例](../adapters/README.md)把行列转换为字符串绝对位置。插入建议的 `before` 为空，单凭原片段比对发现不了偏一位的错误。
 
 `matched` 只说明命中内置说明规则。确认过的 `identifier` 可单独显示，但不改变编译器位置。关联 API 时按同一文件的行与字节列共同匹配，不能仅按行或只用第一个结果。候选顺序不是正确率，不能据此自动改写程序。
 
