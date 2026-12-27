@@ -59,3 +59,9 @@
 上一轮 `e51877a0e2d807300a8779bd063aa0806be3583b` 在北京时间 23:21:12 提交，23:21:30 创建的[库检查](https://github.com/Frank72316/cjdiag/actions/runs/52129389633)通过。工作台 `9656f9aab688ed38131048331b6d44f9e2c88af6` 于 23:26:11 提交，23:26:28 创建的[工作台检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52130012104)和[接入检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52130011998)均成功。23:26:40 核对 GitCode、GitHub 双项目 main、v0.9.0 标签指向和共同日志一致。精确上传完成时间未留存。
 
 本轮新增语法消息联合核对和可选源码改动预览，逐项检查见[共同进度](cjdiag-progress.md)。完整原始诊断仍可访问。语法恢复不会根据题目编号、答案或模型输出改写源码。
+
+## 2026-12-27 · 修正循环变量关键字，并用同一类错误做复查
+
+库 `59e32062a1e3d9ee1a03cd1d568dd1704e5ff47d` 于北京时间 23:39:04 提交，GitCode 与 GitHub 的 main 均核对到该提交。23:39:20 创建的 [Linux 检查](https://github.com/Frank72316/cjdiag/actions/runs/52131610133)在编译新增测试时失败。测试文件把仓颉保留字 `unsafe` 用作 for 的循环变量。此提交没有发布版本标签，精确上传完成时间未留存。
+
+本次改用 `rejected`。另用真实 cjc 核对循环变量误用关键字的 `parse_expected_pattern`，添加中文说明和独立 CLI 检查。提示同时修改声明和引用，避免只改一处。保留原始失败记录。Windows 在临时普通工程中检查了 10 个断言场景，不运行系统测试调度器。正式原生单测以修复提交的 Linux 检查为准。

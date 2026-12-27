@@ -98,7 +98,7 @@ three 在这里会被当作变量名，而 count 需要 Int64 整数。如果你
 - [默认附带的常见 API 签名](docs/starter.md)
 - [UTF-8、UTF-16 与多行源码定位](docs/positions.md)
 - [BM25 检索与自定义文档](docs/bm25.md)
-- [32 类中文解释与可编译的小例子](docs/guidance.md)
+- [33 类中文解释与可编译的小例子](docs/guidance.md)
 - [编辑器诊断与 UTF-16 高亮范围](docs/editor.md)
 - [导出 SARIF 2.1.0 报告](docs/sarif.md)及[转换程序](examples/export)
 - [按签名、参数和对象类型选择 API](docs/signatures.md)及[独立示例](examples/lookup)

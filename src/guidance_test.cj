@@ -32,6 +32,7 @@ func guideKnownErrors(): Unit {
         "lex_unterminated_single_line_string",
         "parse_expected_expr_or_decl_in",
         "parse_expected_character",
+        "parse_expected_pattern",
         "parse_missing_body",
         "parse_expected_expression",
         "parse_expected_right_delimiter",

@@ -165,6 +165,20 @@ public func guidance(d: Diagnostic): Guidance {
                     "先看前一行是否漏写值、分隔符或括号，再检查这里是否多了关键字。",
                     "main() { let size = 3; println(size) }")
             }
+        case "parse_expected_pattern" =>
+            let fields = d.message.split("'")
+            if (fields.size == 3 && fields[0] == "expected pattern, found keyword " &&
+                fields[1].size > 0 && fields[1].size <= 48 && fields[2].isEmpty()) {
+                guideKnown(d, "关键字不能直接用作变量名",
+                    fields[1] + " 是仓颉关键字。这里需要一个合法的名字或解构模式。",
+                    "若在写 for 循环，可把循环变量改成 item 等未使用的名字，同时更新循环体里对它的引用。",
+                    "main() { for (item in [1, 2]) { println(item) } }")
+            } else {
+                guideKnown(d, "这里需要能匹配值的模式",
+                    "编译器在模式位置无法识别当前内容。",
+                    "检查循环变量或解构写法。尝试先用一个合法变量名接收整个值。",
+                    "main() { for (item in [1, 2]) { println(item) } }")
+            }
         case "parse_expected_character" =>
             guideKnown(d, "请检查报错位置前的分隔符",
                 "相邻内容没有按当前语法分开。更早的语法错误也可能让这里产生后续报错。",

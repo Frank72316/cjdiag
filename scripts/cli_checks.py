@@ -49,6 +49,12 @@ def check_cli(program, folder, version):
     preview = invoke('--verify', '--diff', '--demo')
     expect('-     let count: Int64 = three' in preview and '+     let count: Int64 = 3' in preview and
            'println(count)' not in preview, 'Expected only the changed line')
+    loop = invoke('--json', '--verify-all', '--stdin',
+                  data=b'main(){for (unsafe in [1,2]){println(unsafe)}}\n')
+    first = loop['original']['issues'][0]
+    expect(first['code'] == 'parse_expected_pattern' and 'unsafe' in first['reason'] and
+           'item' in first['action'] and first['suggestion'] is None and loop['verification'] is None,
+           'Reserved loop variable requires a consistent rename')
     same_line = b'main(){let n:Int64=three; let b:Bool=True;println(n);println(b)}\n'
     diff = invoke('--verify-all', '--diff', '--stdin', data=same_line)
     expect(diff.count('+ main()') == 1 and 'n:Int64=3; let b:Bool=true' in diff, 'Grouped diff')

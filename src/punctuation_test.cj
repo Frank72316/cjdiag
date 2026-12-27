@@ -30,10 +30,10 @@ func colonRecoveryNeedsBothCompilerPositions(): Unit {
     @Expect(view.issues[1].suggestion.isNone())
     @Expect(view.issues[1].diagnostic.code, "parse_expected_character")
     @Expect(planRepairs(view, p+q).applyTo(p+q).getOrThrow(), p+":"+q)
-    for (unsafe in [colonReport(p,q, off: 1), colonReport(p,q, hintFile: "y.cj"),
+    for (rejected in [colonReport(p,q, off: 1), colonReport(p,q, hintFile: "y.cj"),
         colonReport(p,q, state: "partial"), colonReport(p,q, includeSecond: false),
         colonReport(p, " Int64):Int64 {n*n")]) {
-        @Expect(unsafe.primary.getOrThrow().suggestion.isNone())
+        @Expect(rejected.primary.getOrThrow().suggestion.isNone())
     }
 }
 
