@@ -4,7 +4,7 @@
 
 把一次仓颉编译的报错转成中文解释、源码位置和相关 API 声明。可用于编辑器、课程平台和 CI。只依赖仓颉标准库，运行时不联网，不需要 Doctor 服务或 API Key。
 
-**只想检查自己的程序？** 有 SDK 1.0.5 和 Python 3.9+ 时，在本仓库根目录运行 `python3 scripts/build-cli.py --out ../cjdiag-bin`，Windows 可将 `python3` 换成 `py -3`。然后执行 `../cjdiag-bin/cjdiag --verify main.cj`，把文件名换成你的源码路径。也可用 `--demo` 替换文件路径。工具只编译临时副本。[命令行用法和限制](examples/cli/README.md)
+**只想检查自己的程序？** 有 SDK 1.0.5 和 Python 3.9+ 时，在本仓库根目录运行 `python3 scripts/build-cli.py --out ../cjdiag-bin`，Windows 可将 `python3` 换成 `py -3`。然后执行 `../cjdiag-bin/cjdiag --verify main.cj`，把文件名换成你的源码路径。改用 `--verify-all` 可以把多处建议放在同一份临时副本里复查。也可用 `--demo` 替换文件路径。工具只编译临时副本。[命令行用法和限制](examples/cli/README.md)
 
 **要接入自己的编辑器或课程工具？** 按下面三步导入静态库。库本身只处理已有的编译结果。
 
@@ -15,7 +15,7 @@
 **第一步，添加一行依赖。** 打开 `cjpm.toml`，找到已有的 `[dependencies]`，把下面一行放在它下方。仅当文件里没有这个区段时才新增区段标题。
 
 ```toml
-cjdiag = { git = "https://gitcode.com/A72316/cjdiag.git", tag = "v0.7.0" }
+cjdiag = { git = "https://gitcode.com/A72316/cjdiag.git", tag = "v0.8.0" }
 ```
 
 首次使用 Git 地址需要联网。完全离线时，解压本仓库到项目的同级目录 `cjdiag`，将上面那一行换成 `cjdiag = { path = "../cjdiag" }`。
@@ -51,7 +51,7 @@ n 需要 Int64 整数。引号里的内容是 String（字符串）。仅去掉�
 请确认意图后修改副本，再编译并检查输出。
 ```
 
-如果你把 `"three"` 的引号删掉，编译器会把 `three` 视作变量。这个库还会核对整数声明，并提示可改成 `3`。[查看可确认的修改、放弃条件和 60 例回归检查](docs/clues.md)。
+如果你把 `"three"` 的引号删掉，编译器会把 `three` 视作变量。这个库还会核对整数声明，并提示可改成 `3`。[查看可确认的修改、放弃条件和 92 例回归检查](docs/clues.md)。
 
 ## 换成自己的程序
 
@@ -63,18 +63,21 @@ n 需要 Int64 整数。引号里的内容是 String（字符串）。仅去掉�
 | 对接网站或脚本的结构化结果 | [`view.toJson()`](docs/feedback.md) |
 | 同一文件中可核对的声明或表达式 | [每个 issue 的 clues](docs/clues.md) |
 | 修改前后、位置与过期检查 | [`issue.suggestion` 和 `edit.applyTo(source)`](docs/clues.md) |
+| 同一快照多处修改的预览与冲突检查 | [`planRepairs(view, source)`](docs/plan.md) |
 | 第一条主要诊断 | `view.primary` |
 | 编辑器高亮范围 | `view.editorJson` |
+| 编辑器里可选的快速修复 | [`editorCodeActions(source, view, uri, version)`](docs/editor.md) |
 | 对象类型、命中理由和候选声明 | `view.signatures.evidence` |
 | 整次编译的状态和原始主诊断字段 | `view.result` |
 
-## 项目里的六个独立示例
+## 项目里的七个独立示例
 
 从仓库根目录进入下列任一目录后运行 `cjpm run`。Windows 目录含中文时可以在根目录运行 `./scripts/check.ps1`，脚本会在临时目录构建和检查全部示例。
 
 | 目录 | 用途 |
 | --- | --- |
 | [cli](examples/cli) | 检查自己的单个 `.cj` 文件，可选重新编译建议副本，支持管道和 JSON |
+| [editor](examples/editor) | 输出带文档版本的快速修复，文档改动后停用旧建议 |
 | [firstlook](examples/firstlook) | 上面的示例，无需其他文件 |
 | [quickstart](examples/quickstart) | 加载随包的真实诊断，区分数组和列表的同名 `slice` 方法 |
 | [inspect](examples/inspect) | 解析用户提供的编译器 JSON，显示源文件行列 |
@@ -95,7 +98,7 @@ n 需要 Int64 整数。引号里的内容是 String（字符串）。仅去掉�
 - [默认附带的常见 API 签名](docs/starter.md)
 - [UTF-8、UTF-16 与多行源码定位](docs/positions.md)
 - [BM25 检索与自定义文档](docs/bm25.md)
-- [26 类中文解释与可编译的小例子](docs/guidance.md)
+- [27 类中文解释与可编译的小例子](docs/guidance.md)
 - [编辑器诊断与 UTF-16 高亮范围](docs/editor.md)
 - [导出 SARIF 2.1.0 报告](docs/sarif.md)及[转换程序](examples/export)
 - [按签名、参数和对象类型选择 API](docs/signatures.md)及[独立示例](examples/lookup)

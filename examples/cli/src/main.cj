@@ -8,6 +8,7 @@ private func usage(): Unit {
     println("cjdiag ${cjdiagVersion()}  ·  仓颉单文件离线诊断")
     println("  cjdiag main.cj              编译副本，给出解释和建议")
     println("  cjdiag --verify main.cj     另编译一份采用首条建议的副本")
+    println("  cjdiag --verify-all main.cj 核对最多 8 处互不冲突的建议，合成一份副本编译")
     println("  cjdiag --json main.cj       输出结构化诊断，可与 --verify 合用")
     println("  cjdiag --stdin              从标准输入读取 UTF-8 源码")
     println("  cjdiag --demo               检查内置的整数示例")
@@ -28,12 +29,14 @@ private func show(result: Check, machine: Bool, verify: Bool): Int64 {
     if (machine) {
         let second = if (let Some(r) <- result.verified) { r.toJson() } else { "null" }
         println("{\"schemaVersion\":1,\"original\":" + original.toJson() +
-            ",\"verificationRequested\":${verify},\"verification\":" + second + ",\"executed\":false}")
+            ",\"verificationRequested\":${verify},\"verification\":" + second + ",\"executed\":false," +
+            "\"appliedCount\":${result.applied},\"planState\":\"${result.planState}\"}")
     } else {
         println("cjdiag ${cjdiagVersion()}  ·  原始程序")
         println(original.toText())
         if (let Some(r) <- result.verified) {
             println("")
+            if (result.planState == "ready") { println("复查同一份副本，共试改 ${result.applied} 处。") }
             if (r.result.status == "compile_passed") {
                 println("建议副本已重新编译通过。原文件未修改，程序未运行。")
                 if (!r.issues.isEmpty()) { println(r.toText()) }
@@ -44,7 +47,12 @@ private func show(result: Check, machine: Bool, verify: Bool): Int64 {
                 println(r.toText())
             }
         } else if (verify && original.result.status == "compile_failed") {
-            println("首条错误缺少明确的单处改法，未再次编译。请核对上面的源码线索。")
+            match (result.planState) {
+                case "overlap" => println("多条建议涉及同一位置。请逐处确认，本次未合并或再次编译。")
+                case "limit_exceeded" | "too_large" => println("建议超过合并限制，请先逐处处理。")
+                case "incomplete" => println("原始报错不完整，未再次编译。")
+                case _ => println("未取得可直接复查的改法，未再次编译。请核对上面的源码线索。")
+            }
         }
     }
     if (let Some(r) <- result.verified) {
@@ -61,13 +69,15 @@ main(args: Array<String>): Int64 {
     if (args.isEmpty() || args.contains("--help") || args.contains("-h")) { usage(); return 0 }
     if (args.size == 1 && args[0] == "--version") { println(cjdiagVersion()); return 0 }
     let machine = args.contains("--json")
-    let verify = args.contains("--verify")
+    let batch = args.contains("--verify-all")
+    let verify = batch || args.contains("--verify")
+    if (batch && args.contains("--verify")) { return failure(machine, "请选择 --verify 或 --verify-all。") }
     let demo = args.contains("--demo")
     let pipe = args.contains("--stdin")
     if (demo && pipe) { return failure(machine, "请选择一项输入，文件、--stdin 或 --demo。") }
     var file = ""
     for (arg in args) {
-        if (["--json", "--verify", "--demo", "--stdin"].contains(arg)) { continue }
+        if (["--json", "--verify", "--verify-all", "--demo", "--stdin"].contains(arg)) { continue }
         if (demo || pipe || arg.startsWith("-") || !arg.endsWith(".cj") || !file.isEmpty()) {
             return failure(machine, "请传入一个 .cj 文件。使用 --help 查看用法。")
         }
@@ -82,7 +92,7 @@ main(args: Array<String>): Int64 {
     if (source.trimAscii().isEmpty() || source.contains("\u{0000}")) {
         return failure(machine, "源码为空或含有空字符。请提供 UTF-8 编码的仓颉源码。")
     }
-    try { return show(checkSource(source, verify), machine, verify) }
+    try { return show(checkSource(source, verify, batch), machine, verify) }
     catch (_: Exception) {
         return failure(machine, "无法完成本机编译。请核对 CANGJIE_HOME、仓颉 SDK 1.0.5 和可写的临时目录。")
     }

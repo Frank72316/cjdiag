@@ -9,6 +9,7 @@ func guideKnownErrors(): Unit {
         "sema_undeclared_identifier",
         "sema_undeclared_type_name",
         "sema_redefinition",
+        "parse_expected_one_of_identifier_or_pattern",
         "parse_expected_one_of_type_or_initializer",
         "sema_used_before_initialization",
         "sema_cannot_assign_to_immutable",

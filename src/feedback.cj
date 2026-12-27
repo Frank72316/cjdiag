@@ -3,7 +3,7 @@ package cjdiag
 import std.collection.*
 
 /** Version of the library creating a report, independent of the project's SDK. */
-public func cjdiagVersion(): String { "0.7.0" }
+public func cjdiagVersion(): String { "0.8.0" }
 
 private func countLiteral(text: String): Bool {
     if (text.isEmpty() || text.size > 8) { return false }
@@ -53,7 +53,7 @@ private func readableType(value: String): String {
     }
 }
 
-private func oneLine(value: String): String {
+func oneLine(value: String): String {
     let out = StringBuilder()
     for (r in value.runes()) {
         let c = UInt32(r)
@@ -86,13 +86,16 @@ func analysisText(view: Analysis): String {
         if (let Some(edit) <- issue.suggestion) {
             lines.add(oneLine(edit.reason))
             let location = if (edit.start.line == d.line) { "" } else { "第 ${edit.start.line} 行  " }
-            lines.add(location + "建议修改  " + oneLine(edit.before) + " → " + oneLine(edit.after))
+            if (edit.before.isEmpty()) {
+                lines.add(location + "建议补上  " + oneLine(edit.after).trimAscii())
+            } else { lines.add(location + "建议修改  " + oneLine(edit.before) + " → " + oneLine(edit.after)) }
             lines.add("请确认意图后修改副本，再编译并检查输出。")
             continue
         }
         lines.add(issue.reason)
         let action = oneLine(issue.action)
-        if (issue.clues.isEmpty() && action != issue.reason) { lines.add(action) }
+        let needAction = issue.clues.isEmpty() || ["opening_delimiter", "previous_definition"].contains(issue.clues[0].kind)
+        if (needAction && action != issue.reason) { lines.add(action) }
         for (item in issue.clues) {
             lines.add("第 ${item.start.line} 行  " + oneLine(item.detail))
         }

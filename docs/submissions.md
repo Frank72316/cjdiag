@@ -41,3 +41,9 @@
 `43f4ee848b96075adcd65aa9e7715c1e9462a8d1` 于北京时间 22:07:01 提交，GitCode 和 GitHub 的 main 与 v0.6.0 均已核对。[Linux 检查](https://github.com/Frank72316/cjdiag/actions/runs/52120259787)于 22:07:18 创建并成功。从 GitCode 标签实际新建了消费项目。工作台 `b37d30ba71fbafd4feb5fbf73c2a9480cd5bd6e5` 同步完成，两个平台的主分支均已核对。[接入检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52121017910)和[主检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52121017847)均通过。平台精确上传完成时间未留存。
 
 本节所在提交增加 CLI 及其 Windows、Linux 检查，扩展库内的条件判断、赋值、类型和数组修复。Windows 已通过新工程、6 个示例、文件和标准输入、错误路径与 60 个真实编译回归程序。可复核范围见[共同进度](cjdiag-progress.md)。
+
+## 2026-12-27 · 编辑器快速修复与整份副本复查
+
+上一轮库提交 `2b7b2b959f2a2f871c3d571db7acfb599ec0f14d` 在北京时间 22:25:12 提交。[库检查](https://github.com/Frank72316/cjdiag/actions/runs/52122487432)于 22:25:29 创建并通过。Doctor `4810aa7ea46795b5d1ac5fa52216fac6341e18cb` 于 22:38:13 提交，[接入检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52124080905)和[工作台检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52124080918)均通过。22:38:42 已核对 GitCode 和 GitHub 的两个 main、库标签 v0.7.0 对应的提交及共同进度。未记录精确上传完成时间。
+
+本次增加带版本的编辑器消费者、关联诊断、受限插入和多点修改计划。Windows 检查覆盖空工程、7 个独立消费者和 92 个开发回归程序，范围见[共同进度](cjdiag-progress.md)。

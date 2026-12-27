@@ -1,6 +1,7 @@
 package cjdiag
 
 import std.collection.ArrayList
+import std.collection.HashSet
 
 /** A half-open selection in one source snapshot. A point fallback has fromHint == false. */
 public class SourceRange {
@@ -97,4 +98,37 @@ private func editorMessage(d: Diagnostic): String {
 
 private func editorPosition(p: SourcePosition): String {
     "{\"line\":${p.line - 1},\"character\":${p.utf16Column}}"
+}
+
+/**
+ * LSP quick fixes for one open file. The host supplies the trusted URI and the
+ * version compiled with this exact UTF-16 document snapshot. No file or command
+ * is read from the diagnostic stream. No action is marked preferred.
+ */
+public func editorCodeActions(source: String, view: Analysis, uri: String, version: Int64): String {
+    if (view.result.status != "compile_failed" || view.result.parseState != "complete" ||
+        version < 0 || version > 2147483647 || !uri.startsWith("file:///") || uri.size <= 8 || uri.size > 4096 ||
+        source.size > 65536 || view.issues.size > 64) { return "[]" }
+    for (ch in uri.runes()) {
+        if (UInt32(ch) <= 32 || UInt32(ch) == 127 || ch == r'\\' || ch == r'?' || ch == r'#') { return "[]" }
+    }
+    let seen = HashSet<String>()
+    let items = ArrayList<String>()
+    let document = "{\"uri\":" + jsonString(uri) + ",\"version\":${version}}"
+    for (issue in view.issues) {
+        if (let Some(change) <- issue.suggestion) {
+            if (!change.matches(source)) { return "[]" }
+            let span = "{\"start\":" + editorPosition(change.start) + ",\"end\":" + editorPosition(change.end) + "}"
+            let replacement = "{\"range\":" + span + ",\"newText\":" + jsonString(change.after) + "}"
+            if (!seen.add(replacement)) { continue }
+            let location = "第 ${change.start.line} 行"
+            let action = if (change.before.isEmpty()) { "补上 " + change.after.trimAscii() } else {
+                change.before + " → " + change.after
+            }
+            let title = "cjdiag · " + location + "  " + oneLine(action)
+            items.add("{\"title\":" + jsonString(title) + ",\"kind\":\"quickfix\",\"edit\":{\"documentChanges\":[" +
+                "{\"textDocument\":" + document + ",\"edits\":[" + replacement + "]}]}}")
+        }
+    }
+    "[" + String.join(items.toArray(), delimiter: ",") + "]"
 }

@@ -43,6 +43,11 @@ public func guidance(d: Diagnostic): Guidance {
                 "类型名必须与当前作用域中可见的声明一致。",
                 "核对类型名的大小写。自定义类型还要检查包名和导入路径。",
                 "main() { let length: Int64 = 7; println(length) }")
+        case "parse_expected_one_of_identifier_or_pattern" =>
+            guideKnown(d, "声明需要有效的名字",
+                "请检查 let 或 var 后面是否使用了关键字或缺少变量名。",
+                "取一个含义明确、没有与关键字冲突的名字，后面引用时也使用同一个名字。",
+                "main() { let itemCount = 2; println(itemCount) }")
         case "sema_redefinition" =>
             guideKnown(d, "名称重复声明",
                 "当前作用域已有与这条声明冲突的名字。",

@@ -152,7 +152,7 @@ func theUseOfAnUnresolvedNameMatters(): Unit {
     @Expect(output.suggestion.isNone())
     let collection = nameCase("main() { let a = ", "ArrayList", "<Int64>() }").primary.getOrThrow()
     @Expect(collection.action.contains("import std.collection.ArrayList"))
-    @Expect(collection.suggestion.isNone())
+    @Expect(collection.suggestion.getOrThrow().kind, "collection_import")
     let boolean = nameCase("main() { let ok: Bool = ", "False", " }").primary.getOrThrow()
     @Expect(boolean.suggestion.getOrThrow().after, "false")
     let wrongType = nameCase("main() { let n: Int64 = ", "False", " }").primary.getOrThrow()

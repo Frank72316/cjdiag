@@ -10,8 +10,14 @@ public class EditSuggestion {
         public let before: String, public let after: String, public let start: SourcePosition,
         public let end: SourcePosition, private let snapshot: String) {}
 
+    func matches(source: String): Bool {
+        source == snapshot && start.byteOffset >= 0 && end.byteOffset >= start.byteOffset &&
+            end.byteOffset <= source.size && source[start.byteOffset..end.byteOffset] == before &&
+            source.size + after.size - before.size <= 65536
+    }
+
     public func applyTo(source: String): ?String {
-        if (source != snapshot) { return None }
+        if (!matches(source)) { return None }
         Some(source[0..start.byteOffset] + after + source[end.byteOffset..source.size])
     }
 }
@@ -59,13 +65,15 @@ class EditPlanner {
     private let context: SourceClues
     private let t: SigTokens
     private let report: SignatureReport
+    private let signatures: SignatureIndex
 
-    init(text: String, index: SourceIndex, context: SourceClues, report: SignatureReport) {
+    init(text: String, index: SourceIndex, context: SourceClues, report: SignatureReport, signatures: SignatureIndex) {
         source = text
         positions = index
         this.context = context
         t = context.tokens
         this.report = report
+        this.signatures = signatures
     }
 
     private func edit(kind: String, title: String, reason: String, i: Int64, last: Int64,
@@ -74,7 +82,7 @@ class EditPlanner {
         let end = positions.atByteOffset(t.items[last].end) ?? return None
         if (start.line != end.line || end.byteOffset - start.byteOffset > 192) { return None }
         let before = source[start.byteOffset..end.byteOffset]
-        if (before == after || before.isEmpty() || after.isEmpty()) { return None }
+        if (before == after || before.isEmpty() || after.isEmpty() || source.size + after.size - before.size > 65536) { return None }
         EditSuggestion(kind, title, reason, before, after, start, end, source)
     }
 
@@ -185,6 +193,92 @@ class EditPlanner {
         None
     }
 
+    private func keyword(i: Int64, d: Diagnostic): ?EditSuggestion {
+        let name = t.word(i)
+        let before = t.word(i - 1)
+        if (name.size > 48 || !t.isName(i) || !["let", "var"].contains(before) || d.related.size != 1 ||
+            d.message != "expected identifier or pattern after '" + before + "', found keyword '" + name + "'") {
+            return None
+        }
+        let info = d.related[0]
+        let range = info.range
+        let quoted = Rune(96).toString() + name + Rune(96).toString()
+        if (info.kind != "help" || info.replacement != quoted ||
+            info.message != "escape the keyword " + quoted + " to use it as an identifier" ||
+            range.beginFile != d.file || range.endFile != d.file || range.beginLine != d.line ||
+            range.endLine != d.line || range.beginColumn != d.column || range.endColumn != d.column + name.size) {
+            return None
+        }
+        for (k in 0..t.items.size) {
+            if (k != i && t.word(k) == name) { return None }
+        }
+        edit("escaped_keyword", "关键字不能直接当变量名", name + " 是仓颉关键字。可另取名字，或按编译器建议用反引号包住它。",
+            i, i, quoted)
+    }
+
+    private func namedArgument(i: Int64, d: Diagnostic): ?EditSuggestion {
+        let prefix = "missing argument prefix '"
+        let suffix = ":' for named parameter"
+        if (!d.message.startsWith(prefix) || !d.message.endsWith(suffix) ||
+            d.message.size <= prefix.size + suffix.size || d.message.size > prefix.size + suffix.size + 64 ||
+            !["(", ","].contains(t.word(i - 1)) || ![")", ","].contains(t.word(i + 1))) { return None }
+        let name = d.message[prefix.size..d.message.size - suffix.size]
+        let label = SigTokens(name)
+        if (!label.scan() || label.items.size != 1 || !label.isName(0) || label.word(0) != name) { return None }
+        let value = t.word(i)
+        if (value.size > 96 || (!t.isName(i) && decimal(value).isNone() && !value.startsWith("\""))) { return None }
+        edit("named_argument", "实参缺少参数名", "编译器要求为这个实参写出参数名 " + name +
+            "。保留原值，在前面写参数名和冒号。", i, i, name + ": " + value)
+    }
+
+    private func conditionBrackets(i: Int64, d: Diagnostic): ?EditSuggestion {
+        let control = t.word(i - 1)
+        let expr = t.word(i)
+        if (!["if", "while"].contains(control) || !t.isName(i) || expr.size > 96 || t.word(i + 1) != "{" ||
+            d.message != "expected '(' after '" + control + "', found '" + expr + "'" ||
+            d.hint != "expected '(' here") { return None }
+        edit("condition_parentheses", "条件两边缺少圆括号", control + " 后面的判断条件需要放在一对圆括号内。",
+            i, i, "(" + expr + ")")
+    }
+
+    private func collectionImport(i: Int64, d: Diagnostic): ?EditSuggestion {
+        let name = t.word(i)
+        if (!["ArrayList", "HashSet", "HashMap"].contains(name) ||
+            !["undeclared identifier '" + name + "'", "undeclared type name '" + name + "'"].contains(d.message) ||
+            (d.code == "sema_undeclared_identifier" && !["<", "("].contains(t.word(i + 1))) ||
+            t.word(i - 1) == "." || hasDeclaration(name) || context.hasSimilarBinding(i, name)) { return None }
+        var declaration: Int64 = 0
+        if (t.word(0) == "package") {
+            declaration = 1
+            while (declaration < i && t.items[declaration].line == t.items[0].line) {
+                if (!t.isName(declaration) && t.word(declaration) != ".") { return None }
+                declaration++
+            }
+        }
+        if (t.word(declaration) != "main" || t.word(declaration + 1) != "(") { return None }
+        let first = positions.atByteOffset(t.items[declaration].start) ?? return None
+        if (first.column != 1) { return None }
+        let newline = if (source.contains("\r\n")) { "\r\n" } else { "\n" }
+        let statement = "import std.collection." + name
+        if (source.size + statement.size + newline.size > 65536) { return None }
+        EditSuggestion("collection_import", "标准集合需要先导入", "如果要使用标准库中的 " + name +
+            "，请在 main 之前导入 std.collection 中的这个类型。", "", statement + newline, first, first, source)
+    }
+
+    private func memberName(i: Int64, d: Diagnostic): ?EditSuggestion {
+        if (let Some(fix) <- length(i, d)) { return fix }
+        let (owner, member, property) = signatures.correctedMember(source, t, i, d) ?? return None
+        var last = i
+        if (property && t.word(i + 1) == "(") {
+            last = i + 2
+            if (t.word(last) != ")" || source[t.items[i].start..t.items[last].end] != t.word(i) + "()") { return None }
+        }
+        let kind = if (property) { "属性" } else { "方法" }
+        let usage = if (property) { "读取属性时不用加括号。" } else { "已核对实参数量和参数标签，请再核对用途。" }
+        edit("similar_member", "核对" + kind + "名的拼写", "点号左边的类型是 " + owner + "。查不到 " +
+            t.word(i) + "，本地目录中有拼写相近的" + kind + " " + member + "。" + usage, i, last, member)
+    }
+
     private func length(i: Int64, d: Diagnostic): ?EditSuggestion {
         if (t.word(i) != "length" || t.word(i - 1) != "." || !t.isName(i - 2) ||
             !d.message.startsWith("'length' is not a member of struct 'Array<") || !d.message.endsWith(">'") ||
@@ -255,8 +349,16 @@ class EditPlanner {
 
     func plan(i: Int64, d: Diagnostic, name: String, clues: Array<SourceClue>): ?EditSuggestion {
         if (!context.enabled || i < 0 || d.severity != "error") { return None }
+        if (d.code == "parse_expected_one_of_identifier_or_pattern") { return keyword(i, d) }
+        if (d.code == "sema_need_named_argument") { return namedArgument(i, d) }
+        if (d.code == "parse_expected_left_paren_after") { return conditionBrackets(i, d) }
+        if (d.code == "sema_undeclared_identifier" || d.code == "sema_undeclared_type_name") {
+            if (clues.isEmpty()) {
+                if (let Some(change) <- collectionImport(i, d)) { return change }
+            }
+        }
         if (d.code == "sema_cannot_convert_literal") { return conversion(i, d) }
-        if (d.code == "sema_not_member_of") { return length(i, d) }
+        if (d.code == "sema_not_member_of") { return memberName(i, d) }
         if (d.code == "sema_cannot_assign_to_immutable" && clues.size == 1 && clues[0].kind == "immutable_binding") {
             let keyword = context.immutableKeyword(i)
             if (keyword < 0) { return None }

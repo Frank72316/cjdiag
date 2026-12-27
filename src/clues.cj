@@ -13,11 +13,11 @@ public class SourceClue {
 
 // A single insertion, deletion, substitution, or adjacent transposition.
 // Compare Unicode scalars, not UTF-8 bytes. Never rank ambiguous alternatives.
-private func oneChange(a: String, b: String): Bool {
+func oneChange(a: String, b: String, minimum!: Int64 = 4): Bool {
     if (a == b || a.size > 192 || b.size > 192) { return false }
     let x = a.toRuneArray()
     let y = b.toRuneArray()
-    if (x.size < 4 || y.size < 4 || x.size > 48 || y.size > 48) { return false }
+    if (x.size < minimum || y.size < minimum || x.size > 48 || y.size > 48) { return false }
     if (x.size > y.size + 1 || y.size > x.size + 1) { return false }
     var i = 0
     while (i < x.size && i < y.size && x[i] == y[i]) { i++ }
@@ -46,7 +46,9 @@ class SourceClues {
         for (d in result.diagnostics) {
             if (d.file != file || d.severity != "error") { continue }
             if (d.code == "sema_undeclared_identifier") { names = true }
-            if (d.code == "sema_undeclared_type_name" || d.code == "sema_wrong_number_of_arguments" ||
+            if (d.code == "parse_expected_one_of_identifier_or_pattern" || d.code == "sema_need_named_argument" ||
+                d.code == "parse_expected_left_paren_after" ||
+                d.code == "sema_redefinition" || d.code == "sema_undeclared_type_name" || d.code == "sema_wrong_number_of_arguments" ||
                 d.code == "sema_mismatched_types" ||
                 d.code == "sema_no_match_operator_function_call" || d.code == "sema_cannot_assign_to_immutable" ||
                 d.code == "sema_not_member_of" || d.code == "sema_cannot_convert_literal") { scan = true }
@@ -74,6 +76,11 @@ class SourceClues {
             return offsets.get(position.byteOffset) ?? -1
         }
         -1
+    }
+
+    func isIdentifierAt(point: SourcePosition, name: String): Bool {
+        let k = offsets.get(point.byteOffset) ?? return false
+        tokens.isName(k) && tokens.word(k) == name
     }
 
     func identifier(at: Int64, d: Diagnostic): String {

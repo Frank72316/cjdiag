@@ -85,10 +85,10 @@ private class Compiler {
 
 // Recompilation is opt-in. Preserve the original status and never chain edits.
 class Check {
-    Check(let original: Analysis, let verified: ?Analysis) {}
+    Check(let original: Analysis, let verified: ?Analysis, let applied: Int64, let planState: String) {}
 }
 
-func checkSource(source: String, verify: Bool): Check {
+func checkSource(source: String, verify: Bool, batch: Bool): Check {
     let parent = canonicalize(getTempDirectory())
     let name = "cjdiag-check-" + Random().nextUInt64().toString()
     let directory = parent.join(name)
@@ -98,16 +98,23 @@ func checkSource(source: String, verify: Bool): Check {
         let compiler = Compiler(directory)
         if (!compiler.checkVersion()) { throw Exception("Unsupported SDK") }
         let first = compiler.analyze(source, "original")
+        if (batch) {
+            let plan = planRepairs(first, source)
+            if (let Some(copy) <- plan.applyTo(source)) {
+                return Check(first, compiler.analyze(copy, "proposal"), plan.edits.size, plan.state)
+            }
+            return Check(first, None, 0, plan.state)
+        }
         if (verify && first.result.status == "compile_failed" && first.result.parseState == "complete") {
             if (let Some(item) <- first.primary) {
                 if (let Some(change) <- item.suggestion) {
                     if (let Some(copy) <- change.applyTo(source)) {
-                        return Check(first, compiler.analyze(copy, "proposal"))
+                        return Check(first, compiler.analyze(copy, "proposal"), 1, "first")
                     }
                 }
             }
         }
-        Check(first, None)
+        Check(first, None, 0, if (verify) { "none" } else { "not_requested" })
     } finally {
         if (directory.parent == parent && directory.fileName == name && canonicalize(directory) == directory) {
             remove(directory, recursive: true)

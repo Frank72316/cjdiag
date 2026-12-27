@@ -103,6 +103,55 @@ public class SignatureIndex {
         }
     }
 
+    // A typo is eligible only if both the source binding and the exact cjc
+    // message agree on the receiver. This is independent of the ranking API.
+    func correctedMember(source: String, t: SigTokens, at: Int64, d: Diagnostic): ?(String, String, Bool) {
+        if (at < 2 || !t.isName(at) || t.word(at - 1) != "." || !t.isName(at - 2) || t.word(at - 3) == "." ||
+            groups.isEmpty() || groups.size > 4096 || t.word(at).size > 96) { return None }
+        let model = SigSource(t, owners, source)
+        let locals = model.locals(at)
+        let owner = locals.get(t.word(at - 2)) ?? return None
+        if (owner.isEmpty() || !owners.contains(owner) || owner.size > 96) { return None }
+        let name = t.word(at)
+        var agrees = false
+        for (kind in ["struct", "class"]) {
+            let expected = "'" + name + "' is not a member of " + kind + " '" + owner
+            if (d.message == expected + "'" || (d.message.startsWith(expected + "<") && d.message.endsWith(">'"))) {
+                agrees = true
+            }
+        }
+        if (!agrees || t.word(at + 1) == "<") { return None }
+        let called = t.word(at + 1) == "("
+        let args = if (called) {
+            model.arguments(SigCall(name, "func", at, at - 2, at + 1, at, at + 1), locals)
+        } else { ArrayList<SigArgument>() }
+        var candidate = ""
+        var property = false
+        for ((member, entries) in groups) {
+            if (member != name && !oneChange(member, name, minimum: 3)) { continue }
+            for (entry in entries) {
+                if (entry.doc.owner != owner || entry.isStatic || entry.kind == "init") { continue }
+                if (member == name) { return None }
+                if (entry.kind == "func" && !called) { continue }
+                if (entry.params.size != args.size) { continue }
+                var compatible = true
+                for (j in 0..args.size) {
+                    let p = entry.params[j]
+                    let a = args[j]
+                    if (p.label != a.label || (!a.typeName.isEmpty() && !p.typeName.isEmpty() &&
+                        !["T", "K", "V", "E"].contains(p.typeName) && p.typeName != a.typeName)) { compatible = false }
+                }
+                if (!compatible) { continue }
+                let isProperty = entry.kind == "prop"
+                if (!candidate.isEmpty() && (candidate != member || property != isProperty)) { return None }
+                candidate = member
+                property = isProperty
+            }
+        }
+        if (candidate.isEmpty()) { return None }
+        Some((owner, candidate, property))
+    }
+
     private func choices(site: SigCall, args: ArrayList<SigArgument>, baseline: Array<String>,
                          required: String, owner: String, isStatic: Bool, useOwner: Bool): Array<SignatureHit> {
         let hits = ArrayList<SignatureHit>()

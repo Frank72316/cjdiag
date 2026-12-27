@@ -67,3 +67,18 @@ let payload = editorDiagnostics(index, "a.cj", result)
 `diagnosticRange` 返回 `?SourceRange`。其中 `start` 和 `end` 均为 `SourcePosition`，`fromHint` 说明本次是否采用编译器提供的范围。源码变更后需重建索引并重新编译。
 
 [查看跨行、错文件、无效范围和消息转义测试](../src/editor_test.cj)
+
+## 在编辑器里提供可选的快速修复
+
+`editorCodeActions(source, view, uri, version)` 返回 [CodeAction](https://github.com/microsoft/language-server-protocol/blob/gh-pages/_specifications/lsp/3.17/language/codeAction.md) 数组的 JSON 字符串。独立示例在 [examples/editor](../examples/editor)。在该目录运行 `cjpm run`，会先看到把 `three` 换成 `3` 的建议，然后看到文档改变后返回的 `[]`。
+
+```cangjie
+let view = diagnose(source, "input.cj", raw, exitCode)
+let proposals = editorCodeActions(source, view, "file:///project/main.cj", 7)
+```
+
+接入方应保存编译时的原文、它对应的已打开文档 URI 和版本号，并在用户请求的位置过滤操作。上例中的 `input.cj` 是编译器报告的临时文件名，URI 由宿主提供。库不从报错或文件名猜测原始工作区。请将路径正确编码成 URI，例如空格写成 `%20`。仅支持非空的 `file:///` 本地地址，版本号限定为 0 到 2147483647。调用方仍须验证 URI 指向同一文档。
+
+每条 `quickfix` 包含一个 [WorkspaceEdit](https://github.com/microsoft/language-server-protocol/blob/gh-pages/_specifications/lsp/3.17/types/workspaceEdit.md)，其中 `documentChanges` 有一个带版本的 [TextDocumentEdit](https://github.com/microsoft/language-server-protocol/blob/gh-pages/_specifications/lsp/3.17/types/textDocumentEdit.md)。范围使用 UTF-16，插入的起止位置相同。操作只包含文本修改，不包含命令。相同改动只列一次。诊断不完整、没有建议、传入不同正文时返回空数组。
+
+客户端需支持上述格式，并在应用前复核版本和源码。选择一条后应重新编译。若要一起试改多处，请先调用[修改计划](plan.md)检查冲突。该示例演示如何产生数据，未包含语言服务器或编辑器扩展。

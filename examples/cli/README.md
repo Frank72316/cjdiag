@@ -32,6 +32,7 @@ python3 scripts/build-cli.py --out ../cjdiag-bin
 | --- | --- | --- |
 | 只检查一次 | `main.cj` | 原始程序的中文反馈 |
 | 核对建议 | `--verify main.cj` | 有明确改法时多编译一次。其他错误会继续显示 |
+| 核对多处建议 | `--verify-all main.cj` | 同一份临时副本合并最多 8 处互不冲突的改动，额外编译一次 |
 | 脚本接入 | `--json --verify main.cj` | 输出 UTF-8 JSON，不混入终端说明 |
 | 不把源码写入项目目录 | `--stdin` | 从标准输入读取 UTF-8 字节直到 EOF。仍会写入临时文件 |
 | 查看版本或帮助 | `--version` 或 `--help` | 不编译源码 |
@@ -40,7 +41,7 @@ python3 scripts/build-cli.py --out ../cjdiag-bin
 
 ## 输出与限制
 
-- JSON 包含 `schemaVersion`、`original`、`verificationRequested`、`verification`、`executed`。两个编译结果沿用[库的反馈格式](../../docs/feedback.md)。没有复查时 `verification` 为 `null`。输入等错误可返回 `schemaVersion` 与 `error`。输出可能含变量名及局部源码，分享前请检查。
+- JSON 包含 `schemaVersion`、`original`、`verificationRequested`、`verification`、`executed`。0.8.0 新增 `appliedCount` 和 `planState`，表示试改处数和[修改计划状态](../../docs/plan.md)。仅第一处已试改时状态为 `first`，未要求复查时为 `not_requested`。两个编译结果沿用[库的反馈格式](../../docs/feedback.md)。没有复查时 `verification` 为 `null`。输入等错误可返回 `schemaVersion` 与 `error`。输出可能含变量名及局部源码，分享前请检查。
 - 文件、标准输入、内置例子三选一。接受最多 64 KiB 的 UTF-8 单文件，不读项目依赖配置，不解释 CJPM 工作区。临时文件固定为 `input.cj`。每次 cjc 调用的等待上限为 45 秒，最多请求 8 条错误。文件需能作为单文件程序编译。
-- 各次编译分别保留退出状态。只针对首条错误且有完整诊断的情况尝试一处替换。产品代码没有执行编译产物的入口。编译成功不能证明输出、算法或边界条件正确。
+- 各次编译分别保留退出状态。`--verify` 只看首条错误。`--verify-all` 使用同一次编译的建议，遇到冲突或过期时整批停止，未覆盖的错误仍需核对。两项互斥，都不会自动循环。产品代码没有执行编译产物的入口。编译成功不能证明输出、算法或边界条件正确。
 - 工具信任本机 SDK 和运行环境。临时目录、自行编写的规则与超时都不构成安全沙箱。不要用这个示例开设接收他人任意源码的网络服务。

@@ -81,6 +81,17 @@ with tempfile.TemporaryDirectory(prefix='cjdiag-consumer-') as folder:
                 check_cli(cli, base, version)
             elif item.name == 'firstlook':
                 require(output.strip() == fenced(readme, 'text'), 'Unexpected firstlook output')
+            elif item.name == 'editor':
+                actions, stale = map(json.loads, output.splitlines())
+                require(len(actions) == 1 and stale == [], 'Stale or duplicate action')
+                [action] = actions
+                require(action['kind'] == 'quickfix' and 'command' not in action, 'Unexpected editor command')
+                [change] = action['edit']['documentChanges']
+                require(change['textDocument'] == {'uri': 'file:///project/main.cj', 'version': 7}, 'Document identity')
+                [patch] = change['edits']
+                require(patch == {'range': {'start': {'line': 0, 'character': 24},
+                                              'end': {'line': 0, 'character': 29}}, 'newText': '3'},
+                        'Unexpected UTF-16 edit')
             elif item.name == 'export':
                 result = json.loads(output)['runs'][0]['results'][0]
                 require(result['ruleId'] == 'sema_wrong_number_of_arguments', 'Unexpected SARIF rule')

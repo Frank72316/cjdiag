@@ -25,6 +25,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Library build failed' }
     # Do not launch std.testrunner.exe on Windows. CI runs the full suite on Linux.
     $expected = @{
+        editor = @('"kind":"quickfix"','"version":7','"newText":"3"')
         cli = @('--verify','--json','--stdin')
         firstlook = @('cjdiag','input.cj','Int64','String')
         quickstart = @('Array.slice','len: Int64','"character":29')
@@ -32,7 +33,7 @@ try {
         lookup = @('log-range','row-cut','Log.cut')
         export = @('"version":"2.1.0"','"startColumn":30')
     }
-    foreach ($name in @('firstlook','quickstart','inspect','lookup','export','cli')) {
+    foreach ($name in @('firstlook','quickstart','inspect','lookup','export','cli','editor')) {
         $example = Get-Item -LiteralPath (Join-Path 'examples' $name)
         Push-Location $example.FullName
         try {

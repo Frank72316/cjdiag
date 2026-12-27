@@ -22,8 +22,17 @@ public class DiagnosticRange {
     }
 }
 
+/** Optional cjc secondary location, attached only to its own diagnostic. */
+public class DiagnosticRelation {
+    public DiagnosticRelation(public let kind: String, public let message: String, public let range: DiagnosticRange,
+        public let replacement!: String = "") {}
+}
+
 private func hintSpan(item: JsonValue): ?DiagnosticRange {
-    let span = item.field("MainHint").field("Range")
+    readSpan(item.field("MainHint").field("Range"))
+}
+
+private func readSpan(span: JsonValue): ?DiagnosticRange {
     let first = span.field("Begin")
     let last = span.field("End")
     if (first.kind != "object" || last.kind != "object") { return None }
@@ -37,6 +46,46 @@ private func hintSpan(item: JsonValue): ?DiagnosticRange {
     }
 }
 
+private func readRelated(item: JsonValue): Array<DiagnosticRelation> {
+    let found = ArrayList<DiagnosticRelation>()
+    for (key in ["OtherHints", "Notes"]) {
+        let parts = item.field(key)
+        if (parts.kind == "null") { continue }
+        if (parts.kind != "array" || parts.items.size + found.size > 8) { return [] }
+        for (part in parts.items) {
+            let other = key == "OtherHints"
+            let text = part.field(if (other) { "Content" } else { "Message" }).stringValue()
+            let range = if (other) { readSpan(part.field("Range")) } else { hintSpan(part) }
+            if (text.isEmpty() || text.size > 512) { continue }
+            if (let Some(span) <- range) {
+                if (span.beginLine < 1 || span.endLine < span.beginLine || span.beginColumn < 1 ||
+                    span.endColumn < 1 || span.beginFile.isEmpty() || span.endFile.isEmpty()) { continue }
+                found.add(DiagnosticRelation(if (other) { "hint" } else { "note" }, text, span))
+            }
+        }
+    }
+    // Preserve a compiler fix only when it consists of one explicit span.
+    // Consumers still have to validate it against the file and diagnostic.
+    let helps = item.field("Helps")
+    if (helps.kind == "array" && helps.items.size == 1 && found.size < 8) {
+        let help = helps.items[0]
+        let changes = help.field("Substitutions")
+        let text = help.field("Message").stringValue()
+        if (changes.kind == "array" && changes.items.size == 1 && !text.isEmpty() && text.size <= 512) {
+            let change = changes.items[0]
+            let value = change.field("Content").stringValue()
+            if (let Some(range) <- readSpan(change.field("Range"))) {
+                if (!value.isEmpty() && value.size <= 192 && !range.beginFile.isEmpty() &&
+                    range.beginFile == range.endFile && range.beginLine > 0 && range.beginLine == range.endLine &&
+                    range.beginColumn > 0 && range.endColumn > range.beginColumn) {
+                    found.add(DiagnosticRelation("help", text, range, replacement: value))
+                }
+            }
+        }
+    }
+    found.toArray()
+}
+
 // A cjc location is one-based in UTF-8 bytes. Zero means unavailable.
 public class Diagnostic {
     public let code: String
@@ -47,9 +96,11 @@ public class Diagnostic {
     public let line: Int64
     public let column: Int64
     public let hintRange: ?DiagnosticRange
+    public let related: Array<DiagnosticRelation>
 
     public init(code: String, severity: String, message: String, hint: String, file: String,
-                line: Int64, column: Int64, hintRange!: ?DiagnosticRange = None) {
+                line: Int64, column: Int64, hintRange!: ?DiagnosticRange = None,
+                related!: Array<DiagnosticRelation> = []) {
         this.code = code
         this.severity = severity
         this.message = message
@@ -58,6 +109,7 @@ public class Diagnostic {
         this.line = line
         this.column = column
         this.hintRange = hintRange
+        this.related = related
     }
 
     public func toJson(): String {
@@ -99,7 +151,7 @@ private func readDiagnostic(item: JsonValue): Diagnostic {
     if (line < 0 || column < 0) { throw Exception("Negative diagnostic coordinates") }
     Diagnostic(item.field("DiagKind").stringValue(), item.field("Severity").stringValue(),
         item.field("Message").stringValue(), item.field("MainHint").field("Content").stringValue(),
-        location.field("File").stringValue(), line, column, hintRange: hintSpan(item))
+        location.field("File").stringValue(), line, column, hintRange: hintSpan(item), related: readRelated(item))
 }
 
 private func incompleteCount(num: JsonValue, key: String, seen: Int64): Bool {

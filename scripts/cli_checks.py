@@ -37,7 +37,7 @@ def check_cli(program, folder, version):
         else:
             expect(report['executed'] is False, 'The command must not run source')
             expect(report['original']['libraryVersion'] == version, 'CLI and library versions differ')
-            expect(report['verificationRequested'] == ('--verify' in flags), 'Incorrect verification flag')
+            expect(report['verificationRequested'] == ('--verify' in flags or '--verify-all' in flags), 'Incorrect verification flag')
         return report
 
     expect(invoke('--version', rc=0).strip() == version, 'CLI --version')
@@ -71,11 +71,27 @@ def check_cli(program, folder, version):
     data = invoke('--json', '--verify', '--stdin',
                   data=b'main() { let a = ArrayList<Int64>(); println(a.size) }')
     expect('import std.collection.ArrayList' in data['original']['issues'][0]['action']
-           and data['verification'] is None, 'Missing standard library hint')
+           and data['verification']['status'] == 'compile_passed', 'Missing standard library fix')
+    double = b'main() { let n: Int64 = three; let ok: Bool = False; println(n); println(ok) }\n'
+    first = invoke('--json', '--verify', '--stdin', data=double)
+    expect(first['planState'] == 'first' and first['appliedCount'] == 1 and
+           first['verification']['status'] == 'compile_failed', 'Expected just the first edit')
+    all_edits = invoke('--json', '--verify-all', '--stdin', data=double)
+    expect(all_edits['planState'] == 'ready' and all_edits['appliedCount'] == 2 and
+           all_edits['verification']['status'] == 'compile_passed', 'Both edits on original coordinates')
+    duplicate = b'main() { let a: HashSet<Int64> = HashSet<Int64>(); println(a.size) }\n'
+    combined = invoke('--json', '--verify-all', '--stdin', data=duplicate)
+    expect(combined['original']['diagnosticCount'] == 2 and combined['appliedCount'] == 1
+           and combined['verification']['status'] == 'compile_passed', 'Duplicate inserts')
+    conflict = b'main() { let a=HashSet<Int64>(); let b=ArrayList<Int64>(); println(a.size+b.size) }\n'
+    skipped = invoke('--json', '--verify-all', '--stdin', data=conflict)
+    expect(skipped['planState'] == 'overlap' and skipped['appliedCount'] == 0 and
+           skipped['verification'] is None, 'Conflicting inserts were applied')
+    invoke('--json', '--verify-all', '--verify', '--demo', rc=2)
     for invalid in [b'', b'\0', b'   ', b'\xff', b'x' * 65537]:
         invoke('--json', '--stdin', data=invalid, rc=2)
     for extra in [[], ['--demo', '--stdin'], ['--demoo'], [source, source],
                   ['--stdin', source], ['missing.cj'], ['config.txt']]:
         invoke('--json', *extra, rc=2)
     invoke('--json', '--demo', rc=2, environment={**os.environ, 'CANGJIE_HOME': str(folder / 'absent')})
-    print('PASS  CLI: Unicode paths, unchanged sources, demo, pipe, second error, no guess, invalid inputs')
+    print('PASS  CLI: Unicode paths, unchanged sources, demo, pipe, second error, no guess, merge, duplicates, conflicts, invalid inputs')

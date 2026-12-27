@@ -25,6 +25,8 @@
 
 `matched` 只说明命中内置说明规则。确认过的 `identifier` 可单独显示，但不改变编译器位置。关联 API 时按同一文件的行与字节列共同匹配，不能仅按行或只用第一个结果。候选顺序不是正确率，不能据此自动改写程序。
 
+0.8.0 新增两类插入。`close_delimiter` 补上右括号，`collection_import` 在 main 前补上完整的导入行。这时 `before` 是空串，起点等于终点。导入行的 `after` 包含末尾换行。其他新增类型有 `similar_member`、`condition_parentheses`、`escaped_keyword`、`named_argument`。接入时只允许已支持的编辑类型。不认识的改法仍可展示说明。关联线索见[核对位置](clues.md)，多处试改见[修改计划](plan.md)。
+
 0.7.0 会在同一份源文件内区分报错行和建议行。编辑器请分别读取 `issue.range` 和 `issue.suggestion.range`。跨行定位仍只替换单行的一个片段，新加入的 `mutable_binding` 会用 `immutable_binding` 线索标明对应的声明。未知建议类型可以仅显示解释。
 
 0.6.0 在版本 1 上增加两个可选字段。接收旧版本时，缺失字段按空线索和无建议处理。具体用法见[修改建议](clues.md)。高亮范围与修改范围分开。修改前须核对源码版本、范围及 `before` 对应的片段，并由使用者确认。导出结果可能含局部名称、数值与字符串片段，请先核对内容。

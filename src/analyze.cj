@@ -26,7 +26,10 @@ public class Issue {
     /** Next step for a human, separate from the original compiler hint. */
     public prop action: String {
         get() {
-            if (let Some(edit) <- suggestion) { return "确认意图后，把 " + edit.before + " 改为 " + edit.after + "，再编译并检查输出。" }
+            if (let Some(edit) <- suggestion) {
+                if (edit.before.isEmpty()) { return "核对位置后，在第 ${edit.start.line} 行补上 " + edit.after.trimAscii() + " 再编译。" }
+                return "确认意图后，把 " + edit.before + " 改为 " + edit.after + "，再编译并检查输出。"
+            }
             advice.action
         }
     }
@@ -88,13 +91,21 @@ public class OfflineAnalyzer {
             if (span.isSome()) { matched.add(d) }
         }
         let report = signatures.forAnalysis(source, matched.toArray())
-        let planner = EditPlanner(source, positions, context, report)
+        let allowFix = result.parseState == "complete" && result.status == "compile_failed"
+        let planner = EditPlanner(source, positions, context, report, signatures)
         for (d in result.diagnostics) {
             if (d.file != file || !["error", "warning", "note"].contains(d.severity)) { continue }
+            if (result.diagnostics.size <= 64) {
+                if (let Some(related) <- relatedIssue(source, d, spans[issues.size], positions, context,
+                    allowFix && result.diagnostics.size == 1)) {
+                    issues.add(related)
+                    continue
+                }
+            }
             let at = context.tokenAt(d)
             let name = context.identifier(at, d)
             let clues = context.find(at, d, name)
-            let suggestion: ?EditSuggestion = if (result.parseState == "complete" && result.status == "compile_failed") {
+            let suggestion: ?EditSuggestion = if (allowFix) {
                 planner.plan(at, d, name, clues)
             } else { None }
             let advice = if (suggestion.isNone()) { context.adviceAt(at, d, name, clues) } else { guidance(d) }
