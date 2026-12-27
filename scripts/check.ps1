@@ -16,13 +16,13 @@ foreach ($relative in @('src', 'examples')) {
 Copy-Item -LiteralPath (Join-Path $project 'cjpm.toml') -Destination $stage
 Push-Location $stage
 try {
-    cjpm build
+    cjpm build --skip-script
     if ($LASTEXITCODE -ne 0) { throw 'Library build failed' }
     # Do not launch std.testrunner.exe on Windows. CI runs the full suite on Linux.
     foreach ($example in Get-ChildItem examples -Directory) {
         Push-Location $example.FullName
         try {
-            cjpm run
+            cjpm run --skip-script
             if ($LASTEXITCODE -ne 0) { throw "Example failed: $($example.Name)" }
         } finally { Pop-Location }
     }

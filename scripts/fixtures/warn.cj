@@ -1,0 +1,3 @@
+main() {
+    let unusedLabel = "north"
+}

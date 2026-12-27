@@ -1,0 +1,61 @@
+{
+    "Diags":[
+            {
+                "DiagKind": "sema_wrong_number_of_arguments",
+                "Severity": "error",
+                "WarnGroup": "none",
+                "DiagCategory": "sema",
+                "Message": "missing argument for parameter list '(Int64, Int64)' in call",
+                "Location": {
+                    "File": "input.cj",
+                    "Line": 3,
+                    "Column": 30
+                },
+                "MainHint": {
+                    "Content": "expected 2 arguments, found 1",
+                    "Range": {
+                        "Begin": {
+                            "File": "input.cj",
+                            "Line": 3,
+                            "Column": 30
+                        },
+                        "End": {
+                            "File": "input.cj",
+                            "Line": 3,
+                            "Column": 36
+                        }
+                    }
+                },
+                "OtherHints": [],
+                "Notes": [
+                    {
+                        "Message": "found candidate",
+                        "MainHint": {
+                            "Content": "",
+                            "Range": {
+                                "Begin": {
+                                    "File": "(package std.core)array.cj",
+                                    "Line": 88,
+                                    "Column": 17
+                                },
+                                "End": {
+                                    "File": "(package std.core)array.cj",
+                                    "Line": 88,
+                                    "Column": 22
+                                }
+                            }
+                        },
+                        "OtherHints": [],
+                        "Help": null
+                    }
+                ],
+                "Helps": []
+            }
+    ],
+    "Num":{
+        "Errors": 1,
+        "PrintedErrors": 1,
+        "Warnings": 0,
+        "PrintedWarnings": 0
+    }
+}

@@ -6,32 +6,46 @@
 
 ## 安装
 
-使用仓颉 SDK 1.0.5。下载本仓库并解压，在使用方项目的 `cjpm.toml` 里添加依赖。相对路径指向包含本库 `cjpm.toml` 的目录。
+使用仓颉 SDK 1.0.5。在使用方项目的 `cjpm.toml` 中加入以下依赖。首次从 GitCode 下载时需要联网。
 
 ```toml
 [dependencies]
-  cjdiag = { path = "../cjdiag" }
+  cjdiag = { git = "https://gitcode.com/A72316/cjdiag.git", tag = "v0.3.0" }
 ```
 
-## 从第一条报错开始
+完全离线时，解压源码并把依赖改成 `cjdiag = { path = "../cjdiag" }`。库只用仓颉标准库，无需下载模型或文档包。
+
+## 用一次调用看懂报错
+
+进入 [examples/quickstart](examples/quickstart) 执行 `cjpm run`。它读取一份随附的真实编译记录和对应源码。
 
 ```cangjie
 import cjdiag.*
 import std.fs.File
 
 main() {
-    // 示范读取已知退出码为 1 的编译记录。实际使用时传入真实退出码。
+    let source = String.fromUtf8(File.readFrom("input.cj.txt"))
     let raw = String.fromUtf8(File.readFrom("slice.json"))
-    let result = parseDiagnostics(raw, 1)
-    println(result.status)
-    for (d in result.diagnostics) {
-        println("${d.file}:${d.line}:${d.column}  ${d.message}")
-        println(explainDiagnostic(d))
+    // 示例编译的退出码是 1。接入实际编译时请传入真实退出码。
+    let view = diagnose(source, "input.cj", raw, 1)
+    if (let Some(issue) <- view.primary) {
+        println(issue.advice.title)
+        println(issue.advice.reason)
+        println(issue.advice.action)
+    }
+    for (call in view.signatures.evidence) {
+        for (hit in call.hits) { println(hit.declaration) }
     }
 }
 ```
 
-[可直接运行的独立项目](examples/inspect)附有编译器原始 JSON 和示例源码。在该目录执行 `cjpm run`。数组调用 `scores.slice(1..3)` 的报错位于第 3 行第 30 字节，按 UTF-16 计的编辑器坐标为零基 (2, 29)。示例只读文件，不运行被诊断的程序。
+`scores.slice(1..3)` 为什么会报错？这里的 `scores` 是数组，编译器提示调用只给了一个参数。库会把报错定位到 `(1..3)`，展示数组方法的声明 `func slice(start: Int64, len: Int64): Array<T>`。另一个类型 `ArrayList` 的同名方法接受范围，不能把两者混用。
+
+[接入自己的编译流程](docs/quickstart.md) · [只解析诊断 JSON](examples/inspect) · [自定义签名目录](examples/lookup)
+
+## 怎么判断编译状态
+
+`parseDiagnostics(raw, exitCode)` 可独立调用。也可以读取 `view.result.status`。
 
 - `compile_passed` 表示退出码与编译成功一致。仍需另行验证程序输出。
 - `compile_failed` 表示退出码为 1 且编译器报告错误。若 `parseState == "partial"`，有诊断缺失或字段不完整。
@@ -40,6 +54,7 @@ main() {
 
 ## 更多用法
 
+- [默认附带的常见 API 签名](docs/starter.md)
 - [UTF-8、UTF-16 与多行源码定位](docs/positions.md)
 - [BM25 检索与自定义文档](docs/bm25.md)
 - [26 类中文解释与可编译的小例子](docs/guidance.md)

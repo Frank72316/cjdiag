@@ -11,3 +11,9 @@
 `06e3b9221e901a815c6ae4d7d699330c35d68f90` 于北京时间 21:12:53 提交，GitCode 与 GitHub main 已核对一致。[Linux 检查](https://github.com/Frank72316/cjdiag/actions/runs/52113806015)于北京时间 21:13:01 创建，结果为成功。
 
 本节所在提交新增三类接口和跨项目检索示例。具体检查见[共同记录](cjdiag-progress.md)。
+
+## 2026-12-27 · 单次调用诊断与内置签名目录
+
+`aa0cf89f114ef8d5fc6f0aee7f4a8f28d7c51382` 于北京时间 21:16:42 创建，GitCode 和 GitHub 已同步，标签 `v0.2.0` 指向同一提交。[Linux 检查](https://github.com/Frank72316/cjdiag/actions/runs/52114265484)于 21:16:56 创建，结果成功。Doctor 已通过[独立消费者检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52114465493)。
+
+本次提交增加单次调用入口、42 条签名和真实编译器交叉检查。Windows 本机预检见[共同开发记录](cjdiag-progress.md)。

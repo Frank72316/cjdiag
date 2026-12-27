@@ -27,3 +27,8 @@ jobs:
             (cd "$folder" && cjpm run)
           done
           echo "Tested $GITHUB_SHA on Linux with Cangjie 1.0.5" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check cjc diagnostics on four hand-written programs
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/sdk/cangjie/envsetup.sh"
+          bash scripts/check-compiler.sh
