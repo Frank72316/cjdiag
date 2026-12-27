@@ -1,0 +1,163 @@
+package cjdiag
+
+// A separate example, never a patch to the user's source. For an unmatched
+// diagnostic the example is empty and the compiler's words are preserved.
+public class Guidance {
+    Guidance(public let title: String, public let reason: String, public let action: String,
+        public let example: String, public let matched: Bool) {}
+}
+
+private func guideKnown(d: Diagnostic, title: String, reason: String, action: String, example: String): Guidance {
+    let detail = if (d.hint.trimAscii().isEmpty()) { reason } else { reason + "\n" + d.hint }
+    Guidance(title, detail, action, example, true)
+}
+
+private func guideUnknown(d: Diagnostic): Guidance {
+    let action = if (!d.hint.trimAscii().isEmpty()) {
+        d.hint
+    } else if (!d.message.trimAscii().isEmpty()) {
+        d.message
+    } else {
+        "查看编译器的完整输出，先检查首条错误及其附近的代码。"
+    }
+    Guidance("查看编译器提示", "此诊断暂时没有对应的内置说明。", action, "", false)
+}
+
+// Match cjc 1.0.5 JSON fields exactly. Never infer a fix from unstructured text.
+public func guidance(d: Diagnostic): Guidance {
+    if (d.severity == "warning" && d.code == "chir_dce_unused_variable") {
+        return guideKnown(d, "变量声明后没有使用",
+            "编译器没有发现对这个变量的有效读取。这是一条警告。",
+            "检查是否漏用了这个值。删除多余变量前，保留初始化时必须执行的操作。",
+            "main() { let age = 6; println(age) }")
+    }
+    if (d.severity != "error") { return guideUnknown(d) }
+    match (d.code) {
+        case "sema_undeclared_identifier" =>
+            guideKnown(d, "找不到这个名字",
+                "当前位置看不到同名的声明。",
+                "核对标识符拼写和大小写，再检查声明位置、作用域及导入。",
+                "main() { let count = 5; println(count) }")
+        case "sema_undeclared_type_name" =>
+            guideKnown(d, "找不到类型声明",
+                "类型名必须与当前作用域中可见的声明一致。",
+                "核对类型名的大小写。自定义类型还要检查包名和导入路径。",
+                "main() { let length: Int64 = 7; println(length) }")
+        case "sema_redefinition" =>
+            guideKnown(d, "名称重复声明",
+                "当前作用域已有与这条声明冲突的名字。",
+                "找到同名声明。两个不同的值可分别命名，更新同一个变量则检查能否直接赋值。",
+                "main() { let start = 2; let end = 6; println(end - start) }")
+        case "parse_expected_one_of_type_or_initializer" =>
+            guideKnown(d, "声明缺少类型或初值",
+                "编译器没有足够的信息确定这个变量的类型。",
+                "在变量名后补上类型标注，或用等号提供可以推断类型的初值。",
+                "main() { let total = 8; println(total) }")
+        case "sema_used_before_initialization" =>
+            guideKnown(d, "变量在赋值前被读取",
+                "至少有一条执行路径可能在变量获得初值之前读取它。",
+                "从读取处向前检查每个分支，保证所有到达这里的路径都已完成赋值。",
+                "main() { var total: Int64; total = 7; println(total) }")
+        case "sema_cannot_assign_to_immutable" =>
+            guideKnown(d, "不能修改不可变的值",
+                "赋值目标不允许这次写入。",
+                "先检查赋值左侧。局部变量需要重新赋值时可用 var，若要保留原值则另起一个名字。",
+                "main() { var visits = 1; visits += 1; println(visits) }")
+        case "sema_mismatched_types" =>
+            guideKnown(d, "表达式的类型不匹配",
+                "表达式产生的类型与当前位置要求的类型不同。",
+                "对照期望类型和实际类型，检查赋值、函数实参或返回值。需要转换时先确认转换规则。",
+                "main() { let label: String = \"north\"; println(label) }")
+        case "sema_cannot_convert_literal" =>
+            guideKnown(d, "字面量无法转换",
+                "直接写出的值不能作为目标类型使用。",
+                "先核对声明或参数要求的是数字、字符串还是其他类型，再选择相应的写法。",
+                "main() { println(\"north\".contains(\"or\")) }")
+        case "sema_exceed_num_value_range" =>
+            guideKnown(d, "数值超出类型范围",
+                "写出的数值超出了所选数值类型的表示范围。",
+                "核对数值、正负号和单位，再按实际范围选择类型，避免截断数据。",
+                "main() { let distance: Int16 = 640; println(distance) }")
+        case "sema_inconsistency_elemType" =>
+            guideKnown(d, "数组元素类型不一致",
+                "编译器无法为这组数组元素确定一致的类型。",
+                "逐个检查元素的类型。确实需要混合字段时，可考虑元组或自定义类型。",
+                "main() { let levels = [2, 4, 6]; println(levels[0]) }")
+        case "sema_invalid_binary_expr" =>
+            guideKnown(d, "运算符不适用于这两个值",
+                "左右两侧的类型不支持当前二元运算。",
+                "先确认运算目标，再检查两侧类型。拼接文字时可先将数字转为字符串。",
+                "main() { let n = 4; println(\"items=\" + n.toString()) }")
+        case "chir_divisor_is_zero" =>
+            guideKnown(d, "除数为零",
+                "编译器检测到除法或取余的除数为零。",
+                "检查除数的来源。在运算前单独处理零值分支。",
+                "main() { let n = 3; if (n != 0) { println(12 / n) } }")
+        case "sema_wrong_number_of_arguments" =>
+            guideKnown(d, "调用参数个数不对",
+                "传入的实参数量与函数声明不一致。",
+                "核对函数声明中的参数个数，检查调用处是否漏传或多传，再确认哪些参数有默认值。",
+                "func sum(a: Int64, b: Int64): Int64 { a + b }\nmain() { println(sum(2, 5)) }")
+        case "sema_parameters_and_arguments_mismatch" =>
+            guideKnown(d, "实参与形参不匹配",
+                "编译器无法把这组实参与候选参数列表对应起来。",
+                "先查看同一行更具体的类型报错，再逐项核对参数顺序、类型和命名方式。",
+                "func twice(n: Int64): Int64 { n * 2 }\nmain() { println(twice(4)) }")
+        case "sema_need_named_argument" =>
+            guideKnown(d, "调用时缺少参数名",
+                "函数声明中有需要按名称传入的参数。",
+                "找到声明中带 ! 的参数，在调用处写出相同的参数名和冒号。",
+                "func show(level!: Int64) { println(level) }\nmain() { show(level: 4) }")
+        case "sema_invalid_named_arguments" =>
+            guideKnown(d, "普通参数多写了名称",
+                "这次调用给一个位置参数加上了名称前缀。",
+                "核对声明中该参数是否带 !。位置参数按声明顺序传值，去掉多余的名称前缀。",
+                "func show(level: Int64) { println(level) }\nmain() { show(4) }")
+        case "sema_generic_argument_no_match" =>
+            guideKnown(d, "泛型类型实参数量不对",
+                "尖括号里的类型数量与泛型声明不一致。",
+                "先数声明中 <...> 里的类型形参，再核对使用处的类型实参数量。圆括号内的值单独检查。",
+                "class Box<T> {}\nmain() { let _ = Box<Int64>() }")
+        case "sema_unable_to_infer_generic_func" =>
+            guideKnown(d, "无法推断泛型实参",
+                "现有的调用参数和上下文不足以确定具体类型。",
+                "查看泛型声明，尝试在调用处显式填写尖括号内的类型实参。",
+                "func same<T>(v: T): T { v }\nmain() { println(same<Int64>(4)) }")
+        case "sema_no_match_operator_function_call" =>
+            guideKnown(d, "这个值不能按当前方式调用",
+                "编译器找不到与圆括号内参数相匹配的调用操作。",
+                "检查括号前的值是否可调用，是否把变量当成函数，或传错了参数。",
+                "func amount(): Int64 { 8 }\nmain() { println(amount()) }")
+        case "sema_not_member_of" =>
+            guideKnown(d, "对象上找不到这个成员",
+                "当前对象的类型没有匹配到这个成员名。",
+                "先确定点号左侧表达式的类型，再查该类型在当前 SDK 下的成员名、大小写和导入。",
+                "main() { let label = \"north\"; println(label.contains(\"n\")) }")
+        case "sema_invalid_access_control" =>
+            guideKnown(d, "成员不可访问",
+                "当前调用位置没有访问该成员的权限。",
+                "优先使用类型已公开的方法或属性。自定义类型只公开确实需要的接口。",
+                "class Meter { public let value = 8 }\nmain() { println(Meter().value) }")
+        case "sema_invalid_loop_control" =>
+            guideKnown(d, "循环控制语句位置不对",
+                "break 或 continue 没有位于可控制的循环内。",
+                "检查循环体的大括号范围。若想提前结束整个函数，核对返回类型后再考虑 return。",
+                "main() { for (i in 0..5) { if (i == 2) { break }; println(i) } }")
+        case "parse_expected_right_delimiter" =>
+            guideKnown(d, "缺少配对的结束符",
+                "编译器读到了开始符号，却没有找到对应的结束符。",
+                "从报错位置向前找最近未闭合的括号，先配对内层，再检查外层。",
+                "main() { println((2 + 3) * 4) }")
+        case "parse_expected_left_paren_after" =>
+            guideKnown(d, "缺少左圆括号",
+                "当前语法位置要求出现左圆括号。",
+                "查看报错前的关键字或声明，补齐成对的圆括号并检查其中的表达式。",
+                "main() { if (2 < 5) { println(\"ok\") } }")
+        case "sema_missing_entry" =>
+            guideKnown(d, "可执行程序缺少入口",
+                "当前编译目标需要一个 main 入口。",
+                "编写应用时检查入口文件是否参与编译。编写库时先确认构建目标是否设为了可执行程序。",
+                "main() { println(\"ready\") }")
+        case _ => guideUnknown(d)
+    }
+}

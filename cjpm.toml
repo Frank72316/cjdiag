@@ -1,8 +1,8 @@
 [package]
   name = "cjdiag"
-  version = "0.1.0"
+  version = "0.2.0"
   cjc-version = "1.0.5"
-  description = "Offline Cangjie compiler diagnostics and source positions"
+  description = "Offline Cangjie diagnostics, editor locations and type-aware API lookup"
   output-type = "static"
 
 [dependencies]

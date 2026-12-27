@@ -2,6 +2,41 @@ package cjdiag
 
 import std.collection.*
 
+// cjc hint spans have an exclusive end. They may refer to a different file.
+public class DiagnosticRange {
+    public let beginFile: String
+    public let beginLine: Int64
+    public let beginColumn: Int64
+    public let endFile: String
+    public let endLine: Int64
+    public let endColumn: Int64
+
+    public init(beginFile: String, beginLine: Int64, beginColumn: Int64,
+                endFile: String, endLine: Int64, endColumn: Int64) {
+        this.beginFile = beginFile
+        this.beginLine = beginLine
+        this.beginColumn = beginColumn
+        this.endFile = endFile
+        this.endLine = endLine
+        this.endColumn = endColumn
+    }
+}
+
+private func hintSpan(item: JsonValue): ?DiagnosticRange {
+    let span = item.field("MainHint").field("Range")
+    let first = span.field("Begin")
+    let last = span.field("End")
+    if (first.kind != "object" || last.kind != "object") { return None }
+    try {
+        return DiagnosticRange(first.field("File").stringValue(), first.field("Line").integerValue(),
+            first.field("Column").integerValue(), last.field("File").stringValue(),
+            last.field("Line").integerValue(), last.field("Column").integerValue())
+    } catch (_: Exception) {
+        // Auxiliary metadata should not hide a valid primary diagnostic.
+        return None
+    }
+}
+
 // A cjc location is one-based in UTF-8 bytes. Zero means unavailable.
 public class Diagnostic {
     public let code: String
@@ -11,9 +46,10 @@ public class Diagnostic {
     public let file: String
     public let line: Int64
     public let column: Int64
+    public let hintRange: ?DiagnosticRange
 
     public init(code: String, severity: String, message: String, hint: String, file: String,
-                line: Int64, column: Int64) {
+                line: Int64, column: Int64, hintRange!: ?DiagnosticRange = None) {
         this.code = code
         this.severity = severity
         this.message = message
@@ -21,6 +57,7 @@ public class Diagnostic {
         this.file = file
         this.line = line
         this.column = column
+        this.hintRange = hintRange
     }
 
     public func toJson(): String {
@@ -62,7 +99,7 @@ private func readDiagnostic(item: JsonValue): Diagnostic {
     if (line < 0 || column < 0) { throw Exception("Negative diagnostic coordinates") }
     Diagnostic(item.field("DiagKind").stringValue(), item.field("Severity").stringValue(),
         item.field("Message").stringValue(), item.field("MainHint").field("Content").stringValue(),
-        location.field("File").stringValue(), line, column)
+        location.field("File").stringValue(), line, column, hintRange: hintSpan(item))
 }
 
 private func incompleteCount(num: JsonValue, key: String, seen: Int64): Bool {
@@ -121,10 +158,5 @@ public func parseDiagnostics(raw: String, exitCode: Int64): CompileResult {
 
 // Stable rule-based next steps. Preserve the compiler's own message separately.
 public func explainDiagnostic(d: Diagnostic): String {
-    match (d.code) {
-        case "sema_wrong_number_of_arguments" => "核对函数声明中的参数个数，再检查调用处是否漏传或多传了参数。"
-        case "sema_mismatched_types" => "对照期望类型和实际类型，检查赋值、传参或返回值。"
-        case "sema_undeclared_identifier" => "检查标识符拼写、声明位置、作用域和导入。"
-        case _ => if (d.hint.isEmpty()) { d.message } else { d.hint }
-    }
+    guidance(d).action
 }
