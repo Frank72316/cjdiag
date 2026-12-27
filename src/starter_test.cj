@@ -20,7 +20,7 @@ func testStarterCatalogIdsAndIsolation(): Unit {
         @Expect(unique, true)
         types.add(doc.owner)
     }
-    @Expect(ids.size, 42)
+    @Expect(ids.size, 43)
     @Expect(types.size, 5)
     let first = docs[0].id
     docs[0] = ApiEntry("local", "Local", "func inspect(): Unit")

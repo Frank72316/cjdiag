@@ -124,6 +124,17 @@ public class SignatureIndex {
     /** Explain the same ranking with per-call score components or a fallback reason. */
     public func explainRank(source: String, diagnostics: Array<Diagnostic>, baseline: Array<String>,
                             useOwner!: Bool = true): SignatureReport {
+        selectEvidence(source, diagnostics, baseline, useOwner, false)
+    }
+
+    // A failed empty function call can be a property read. This extra check
+    // is only for diagnostic explanations. Keep the ranking API reproducible.
+    func forAnalysis(source: String, diagnostics: Array<Diagnostic>): SignatureReport {
+        selectEvidence(source, diagnostics, [], true, true)
+    }
+
+    private func selectEvidence(source: String, diagnostics: Array<Diagnostic>, baseline: Array<String>,
+                                useOwner: Bool, allowProperties: Bool): SignatureReport {
         let count = if (baseline.size < 3) { baseline.size } else { 3 }
         let original = baseline[0..count].clone()
         let fallback = { reason: String => SignatureReport(original, useOwner, [], reason) }
@@ -153,9 +164,16 @@ public class SignatureIndex {
             reason = "no_matching_signature"
             if (!groups.contains(site.name)) { continue }
             let args = model.arguments(site, bindings)
-            let hits = choices(site, args, original, sigRequired(d.message), owner, isStatic, useOwner)
+            var hits = choices(site, args, original, sigRequired(d.message), owner, isStatic, useOwner)
+            var kind = site.kind
+            if (allowProperties && hits.isEmpty() && d.code == "sema_no_match_operator_function_call" &&
+                site.kind == "func" && site.open >= 0 && tokens.items[site.open].pair == site.open + 1 && !isStatic) {
+                let propertySite = SigCall(site.name, "prop", site.index, site.receiver, -1, site.start, site.end)
+                hits = choices(propertySite, args, original, "", owner, false, true)
+                kind = "prop"
+            }
             if (!hits.isEmpty()) {
-                evidence.add(SignatureEvidence(d.line, d.column, owner, site.name, site.kind, hits))
+                evidence.add(SignatureEvidence(d.line, d.column, owner, site.name, kind, hits))
             }
         }
         if (evidence.isEmpty()) { return fallback(reason) }

@@ -16,12 +16,16 @@
 | `status`、`exitCode`、`parseState` | 整次编译的判定、进程退出码和解析完整度 |
 | `diagnosticCount` | 整次编译解析出的主诊断数，包括其他文件 |
 | `issues` | 按原顺序列出所选文件的诊断。每条含编译器 `code`、`severity`、`line`、`column`、`range`，以及 `matched`、`identifier`、`title`、`reason`、`action` |
+| `issues[].clues` | 同文件声明或操作符的 `kind`、`name`、`detail`、`line`、`column` 和 `range` |
+| `issues[].suggestion` | 无建议时为 null。否则含 `kind`、`title`、`reason`、`before`、`after` 和独立的替换 `range` |
 | `evidence` | 按调用点列出 `line`、`column`、`owner`、`member`、`kind` 和 `hits`。每个候选含 `id`、`declaration` 和相对分数 `score` |
 | `fallbackReason` | 有签名匹配时为空。没有时说明放弃匹配的原因，见[签名说明](signatures.md) |
 
 编译器的 `line` 和 `column` 从 1 开始，列按 UTF-8 字节计。`range.start` 和 `range.end` 含零基的 `line` 与 UTF-16 `character`，右端不包含在选区内。`range.fromHint` 表示是否使用编译器的有效提示范围。主位置失效时 `range` 为 null。不要把显示宽度当成上述任何一种列号。
 
 `matched` 只说明命中内置说明规则。确认过的 `identifier` 可单独显示，但不改变编译器位置。关联 API 时按同一文件的行与字节列共同匹配，不能仅按行或只用第一个结果。候选顺序不是正确率，不能据此自动改写程序。
+
+0.6.0 在版本 1 上增加两个可选字段。接收旧版本时，缺失字段按空线索和无建议处理。具体用法见[修改建议](clues.md)。高亮范围与修改范围分开。修改前须核对源码版本、范围及 `before` 对应的片段，并由使用者确认。导出结果可能含局部名称、数值与字符串片段，请先核对内容。
 
 ## 失败时怎样处理
 

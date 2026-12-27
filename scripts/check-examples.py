@@ -84,6 +84,13 @@ with tempfile.TemporaryDirectory(prefix='cjdiag-consumer-') as folder:
                 require(json.loads(output.splitlines()[0])['status'] == 'compile_failed', 'Expected saved error')
                 run([item / PROGRAM, 'absent.json', '1'], item, 2)
                 run([item / PROGRAM, 'slice.json', 'invalid'], item, 2)
+                base_args = ['slice.json', '1', 'input.cj.txt', 'input.cj']
+                rich = json.loads(run([item / PROGRAM, '--json', *base_args], item))
+                edit = rich['issues'][0]['suggestion']
+                require(edit['before'] == '1..3' and edit['after'] == '1, 2', 'Unexpected range edit')
+                require('建议修改' in run([item / PROGRAM, '--explain', *base_args], item), 'Missing suggestion')
+                wrong = json.loads(run([item / PROGRAM, '--json', *base_args[:-1], 'other.cj'], item, 2))
+                require(not wrong['issues'] and not wrong['evidence'], 'Wrong-file association')
             elif item.name == 'lookup':
                 require(output.splitlines()[:2] == ['log-range', 'row-cut'], 'Wrong receiver ordering')
             elif item.name == 'quickstart':

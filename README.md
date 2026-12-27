@@ -11,7 +11,7 @@
 **第一步，添加一行依赖。** 打开 `cjpm.toml`，找到已有的 `[dependencies]`，把下面一行放在它下方。仅当文件里没有这个区段时才新增区段标题。
 
 ```toml
-cjdiag = { git = "https://gitcode.com/A72316/cjdiag.git", tag = "v0.5.0" }
+cjdiag = { git = "https://gitcode.com/A72316/cjdiag.git", tag = "v0.6.0" }
 ```
 
 首次使用 Git 地址需要联网。完全离线时，解压本仓库到项目的同级目录 `cjdiag`，将上面那一行换成 `cjdiag = { path = "../cjdiag" }`。
@@ -41,10 +41,13 @@ main() {
 ```text
 cjdiag 已就绪。以下是样例 input.cj 的诊断。
 编译未通过。
-第 1 行  错误  表达式的类型不匹配
-这里需要 Int64（整数），实际得到的是 String（字符串）。
-对照期望类型和实际类型，检查赋值、函数实参或返回值。需要转换时先确认转换规则。
+第 1 行  错误  整数写成了字符串
+n 需要 Int64 整数。引号里的内容是 String（字符串）。仅去掉引号会把 three 当作名字。如果要表示数字 3，请直接写数字。
+建议修改  "three" → 3
+请确认意图后修改副本，再编译并检查输出。
 ```
+
+如果你把 `"three"` 的引号删掉，编译器会把 `three` 视作变量。这个库还会核对整数声明，并提示可改成 `3`。[查看可确认的修改、放弃条件和 36 例回归检查](docs/clues.md)。
 
 ## 换成自己的程序
 
@@ -54,6 +57,8 @@ cjdiag 已就绪。以下是样例 input.cj 的诊断。
 | --- | --- |
 | 给人看的中文说明 | `view.toText()` |
 | 对接网站或脚本的结构化结果 | [`view.toJson()`](docs/feedback.md) |
+| 同一文件中可核对的声明或表达式 | [每个 issue 的 clues](docs/clues.md) |
+| 修改前后、位置与过期检查 | [`issue.suggestion` 和 `edit.applyTo(source)`](docs/clues.md) |
 | 第一条主要诊断 | `view.primary` |
 | 编辑器高亮范围 | `view.editorJson` |
 | 对象类型、命中理由和候选声明 | `view.signatures.evidence` |

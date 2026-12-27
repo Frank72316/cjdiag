@@ -20,7 +20,7 @@ def require(condition, message):
 
 
 def inspect(source, raw, code, status):
-    result = subprocess.run([INSPECT, raw, str(code), source],
+    result = subprocess.run([INSPECT, raw, str(code), source, source.name],
                             capture_output=True, encoding="utf-8", timeout=30)
     lines = result.stdout.splitlines()
     expected = 2 if status == "tool_error" else 0

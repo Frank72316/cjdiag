@@ -5,38 +5,31 @@ import std.collection.*
 /** One issue from the selected file. Its source line is available only for valid coordinates. */
 public class Issue {
     Issue(public let diagnostic: Diagnostic, public let advice: Guidance, public let span: ?SourceRange,
-          public let identifier: String) {}
+          public let identifier: String, public let clues: Array<SourceClue>, public let suggestion: ?EditSuggestion) {}
+
+    /** A specific heading when the source supports a proposed edit. */
+    public prop title: String {
+        get() {
+            if (let Some(edit) <- suggestion) { return edit.title }
+            advice.title
+        }
+    }
 
     /** A one-line reason derived from trusted patterns in cjc fields. */
-    public prop reason: String { get() { diagnosticReason(this) } }
-}
-
-// Some cjc undeclared-name hints span one byte, even on a multi-byte name.
-// Keep the compiler range intact and expose a name only if the source agrees.
-private func confirmedNames(source: String, file: String, result: CompileResult): HashMap<Int64, String> {
-    let names = HashMap<Int64, String>()
-    for (d in result.diagnostics) {
-        if (d.file != file || d.code != "sema_undeclared_identifier" || d.severity != "error") { continue }
-        let tokens = SigTokens(source)
-        if (tokens.scan()) {
-            for (token in tokens.items) {
-                if (token.identifier) { names[token.start] = token.value }
-            }
-        }
-        break
-    }
-    names
-}
-
-private func confirmedName(index: SourceIndex, names: HashMap<Int64, String>, d: Diagnostic): String {
-    if (d.code == "sema_undeclared_identifier" && d.severity == "error") {
-        if (let Some(pos) <- index.locate(d.line, d.column)) {
-            if (let Some(name) <- names.get(pos.byteOffset)) {
-                if (d.message == "undeclared identifier '" + name + "'") { return name }
-            }
+    public prop reason: String {
+        get() {
+            if (let Some(edit) <- suggestion) { return edit.reason }
+            diagnosticReason(this)
         }
     }
-    ""
+
+    /** Next step for a human, separate from the original compiler hint. */
+    public prop action: String {
+        get() {
+            if (let Some(edit) <- suggestion) { return "确认意图后，把 " + edit.before + " 改为 " + edit.after + "，再编译并检查输出。" }
+            advice.action
+        }
+    }
 }
 
 /** A single-file view of one cjc invocation. The unfiltered status and diagnostics stay in result. */
@@ -84,17 +77,28 @@ public class OfflineAnalyzer {
             return Analysis(result, [], SignatureReport([], true, [], "tool_error"), "[]")
         }
         let positions = SourceIndex(source)
-        let names = confirmedNames(source, file, result)
+        let context = SourceClues(source, positions, file, result)
         let matched = ArrayList<Diagnostic>()
         let issues = ArrayList<Issue>()
+        let spans = ArrayList<?SourceRange>()
         for (d in result.diagnostics) {
             if (d.file != file || !["error", "warning", "note"].contains(d.severity)) { continue }
             let span = diagnosticRange(positions, file, d)
-            issues.add(Issue(d, guidance(d), span, confirmedName(positions, names, d)))
+            spans.add(span)
             if (span.isSome()) { matched.add(d) }
         }
-        // Never suggest unrelated lexical matches as if they were confirmed API signatures.
-        let report = signatures.explainRank(source, matched.toArray(), [])
+        let report = signatures.forAnalysis(source, matched.toArray())
+        let planner = EditPlanner(source, positions, context, report)
+        for (d in result.diagnostics) {
+            if (d.file != file || !["error", "warning", "note"].contains(d.severity)) { continue }
+            let at = context.tokenAt(d)
+            let name = context.identifier(at, d)
+            let clues = context.find(at, d, name)
+            let suggestion: ?EditSuggestion = if (result.parseState == "complete" && result.status == "compile_failed") {
+                planner.plan(at, d, name, clues)
+            } else { None }
+            issues.add(Issue(d, guidance(d), spans[issues.size], name, clues, suggestion))
+        }
         Analysis(result, issues.toArray(), report, editorDiagnostics(positions, file, result))
     }
 }

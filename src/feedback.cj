@@ -3,7 +3,7 @@ package cjdiag
 import std.collection.*
 
 /** Version of the library creating a report, independent of the project's SDK. */
-public func cjdiagVersion(): String { "0.5.0" }
+public func cjdiagVersion(): String { "0.6.0" }
 
 private func countLiteral(text: String): Bool {
     if (text.isEmpty() || text.size > 8) { return false }
@@ -83,10 +83,19 @@ func analysisText(view: Analysis): String {
         let d = issue.diagnostic
         let position = if (issue.span.isSome()) { "第 ${d.line} 行  " } else { "位置待核对  " }
         let kind = if (d.severity == "warning") { "警告" } else if (d.severity == "note") { "提示" } else { "错误" }
-        lines.add(position + kind + "  " + issue.advice.title)
+        lines.add(position + kind + "  " + oneLine(issue.title))
+        if (let Some(edit) <- issue.suggestion) {
+            lines.add(oneLine(edit.reason))
+            lines.add("建议修改  " + oneLine(edit.before) + " → " + oneLine(edit.after))
+            lines.add("请确认意图后修改副本，再编译并检查输出。")
+            continue
+        }
         lines.add(issue.reason)
-        let action = oneLine(issue.advice.action)
-        if (action != issue.reason) { lines.add(action) }
+        let action = oneLine(issue.action)
+        if (issue.clues.isEmpty() && action != issue.reason) { lines.add(action) }
+        for (item in issue.clues) {
+            lines.add("第 ${item.start.line} 行  " + oneLine(item.detail))
+        }
     }
     for (call in view.signatures.evidence) {
         lines.add("第 ${call.line} 行  参考声明  " + oneLine(call.owner + "." + call.member))
@@ -99,8 +108,21 @@ private func feedbackPosition(p: SourcePosition): String {
     "{\"line\":${p.line - 1},\"character\":${p.utf16Column}}"
 }
 
+private func feedbackSuggestion(edit: ?EditSuggestion): String {
+    let e = edit ?? return "null"
+    "{\"kind\":" + jsonString(e.kind) + ",\"title\":" + jsonString(e.title) + ",\"reason\":" +
+        jsonString(e.reason) + ",\"before\":" + jsonString(e.before) + ",\"after\":" + jsonString(e.after) +
+        ",\"range\":{\"start\":" + feedbackPosition(e.start) + ",\"end\":" + feedbackPosition(e.end) + "}}"
+}
+
 private func feedbackIssue(issue: Issue): String {
     let d = issue.diagnostic
+    let clues = ArrayList<String>()
+    for (c in issue.clues) {
+        clues.add("{\"kind\":" + jsonString(c.kind) + ",\"name\":" + jsonString(c.name) +
+            ",\"detail\":" + jsonString(c.detail) + ",\"line\":${c.start.line},\"column\":${c.start.column}" +
+            ",\"range\":{\"start\":" + feedbackPosition(c.start) + ",\"end\":" + feedbackPosition(c.end) + "}}")
+    }
     let span = if (let Some(s) <- issue.span) {
         "{\"start\":" + feedbackPosition(s.start) + ",\"end\":" + feedbackPosition(s.end) +
         ",\"fromHint\":${s.fromHint}}"
@@ -108,8 +130,9 @@ private func feedbackIssue(issue: Issue): String {
     "{\"code\":" + jsonString(d.code) + ",\"severity\":" + jsonString(d.severity) +
     ",\"line\":${d.line},\"column\":${d.column},\"range\":" + span +
     ",\"matched\":${issue.advice.matched},\"identifier\":" + jsonString(issue.identifier) +
-    ",\"title\":" + jsonString(issue.advice.title) + ",\"reason\":" + jsonString(issue.reason) +
-    ",\"action\":" + jsonString(issue.advice.action) + "}"
+    ",\"title\":" + jsonString(issue.title) + ",\"reason\":" + jsonString(issue.reason) +
+    ",\"action\":" + jsonString(issue.action) + ",\"clues\":[" +
+    String.join(clues.toArray(), delimiter: ",") + "],\"suggestion\":" + feedbackSuggestion(issue.suggestion) + "}"
 }
 
 private func feedbackCall(call: SignatureEvidence): String {

@@ -30,3 +30,8 @@ jobs:
         run: |
           source "$RUNNER_TEMP/sdk/cangjie/envsetup.sh"
           bash scripts/check-compiler.sh
+      - name: Recompile suggested edits and check counterexamples without running programs
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/sdk/cangjie/envsetup.sh"
+          python3 scripts/check-repairs.py | tee -a "$GITHUB_STEP_SUMMARY"

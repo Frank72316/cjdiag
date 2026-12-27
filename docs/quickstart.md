@@ -39,9 +39,9 @@ func printResult(source: String, stderr: String, exitCode: Int64): Unit {
         return
     }
     if (let Some(issue) <- view.primary) {
-        println(issue.advice.title)
-        println(issue.advice.reason)
-        println(issue.advice.action)
+        println(issue.title)
+        println(issue.reason)
+        println(issue.action)
         if (let Some(span) <- issue.span) { println(span.start.lineText) }
     }
     for (call in view.signatures.evidence) {

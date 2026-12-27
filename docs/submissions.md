@@ -29,3 +29,9 @@
 `f5c24827f488d228e42bb9cc92356401a9642a4b` 于北京时间 21:24:59 提交，两端 main 与 `v0.4.0` 核对一致。[Linux 检查](https://github.com/Frank72316/cjdiag/actions/runs/52115262917)于北京时间 21:25:14 创建，结果成功。已从 GitCode 按标签拉取并在独立工程使用。Doctor 的[跨项目复核](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52115452595)和[工作台检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52115452600)均通过。
 
 本节所在提交加入空项目试装、终端与结构化结果、新手入门和失败用例。检查记录见[共同进度](cjdiag-progress.md)。
+
+## 2026-12-27 · 根据调用点和声明给出修改建议
+
+`65935b7f79e9af13844f2767205fc20dabdd59c7` 于北京时间 21:43:07 提交，GitCode、GitHub 的 main 与 v0.5.0 均核对一致。[推送检查](https://github.com/Frank72316/cjdiag/actions/runs/52117415644)于 21:43:22 创建并通过。精确上传完成时间未留存。
+
+下游 Doctor 使用 v0.5.0 的 `ee068f25669a3d9174ef2a208c5f4af0e701c01a` 已在两端同步。[接入检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52118822259)与[原生和工作台检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52118822292)均成功。本节所在提交新增源码线索、受限的单处修改和真实编译器回归脚本。最初入门样例没有再显示实际类型 String，Windows 检查检出了这一遗漏，已把实际类型补回说明。

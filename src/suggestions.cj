@@ -1,0 +1,206 @@
+package cjdiag
+
+/**
+ * A proposed, single-span edit. The caller chooses whether to apply it.
+ * applyTo produces a new String or None if the original source has changed.
+ * It does not persist, compile, run, or certify the proposed code.
+ */
+public class EditSuggestion {
+    EditSuggestion(public let kind: String, public let title: String, public let reason: String,
+        public let before: String, public let after: String, public let start: SourcePosition,
+        public let end: SourcePosition, private let snapshot: String) {}
+
+    public func applyTo(source: String): ?String {
+        if (source != snapshot) { return None }
+        Some(source[0..start.byteOffset] + after + source[end.byteOffset..source.size])
+    }
+}
+
+private func decimal(text: String): ?Int64 {
+    if (text.isEmpty() || text.size > 18) { return None }
+    let negative = text[0] == 45
+    let begin = if (negative) { 1 } else { 0 }
+    if (begin >= text.size) { return None }
+    var value: Int64 = 0
+    for (i in begin..text.size) {
+        let c = text[i]
+        if (c < 48 || c > 57) { return None }
+        value = value * 10 + Int64(c - 48)
+    }
+    if (negative) { -value } else { value }
+}
+
+private func numberWord(text: String): ?Int64 {
+    let english = ["zero", "one", "two", "three", "four", "five", "six", "seven",
+        "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen",
+        "sixteen", "seventeen", "eighteen", "nineteen", "twenty"]
+    let chinese = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]
+    if (let Some(x) <- english.indexOf(text)) { return x }
+    chinese.indexOf(text)
+}
+
+private func fits(n: Int64, target: String): Bool {
+    match (target) {
+        case "Int8" => n >= -128 && n <= 127
+        case "UInt8" => n >= 0 && n <= 255
+        case "Int16" => n >= -32768 && n <= 32767
+        case "UInt16" => n >= 0 && n <= 65535
+        case "Int32" => n >= -2147483648 && n <= 2147483647
+        case "UInt32" => n >= 0 && n <= 4294967295
+        case "Int64" => true
+        case "UInt64" => n >= 0
+        case _ => false
+    }
+}
+
+class EditPlanner {
+    private let source: String
+    private let positions: SourceIndex
+    private let context: SourceClues
+    private let t: SigTokens
+    private let report: SignatureReport
+
+    init(text: String, index: SourceIndex, context: SourceClues, report: SignatureReport) {
+        source = text
+        positions = index
+        this.context = context
+        t = context.tokens
+        this.report = report
+    }
+
+    private func edit(kind: String, title: String, reason: String, i: Int64, last: Int64,
+                      after: String): ?EditSuggestion {
+        let start = positions.atByteOffset(t.items[i].start) ?? return None
+        let end = positions.atByteOffset(t.items[last].end) ?? return None
+        if (start.line != end.line || end.byteOffset - start.byteOffset > 192) { return None }
+        let before = source[start.byteOffset..end.byteOffset]
+        if (before == after || before.isEmpty() || after.isEmpty()) { return None }
+        EditSuggestion(kind, title, reason, before, after, start, end, source)
+    }
+
+    private func endOfValue(i: Int64): Bool {
+        let next = t.word(i + 1)
+        if (next.isEmpty() || next == ";" || next == "}") { return true }
+        t.items[i + 1].line > t.items[i].line && t.isName(i + 1) &&
+            (["let", "var", "return", "if", "for", "while"].contains(next) || t.word(i + 2) == "(")
+    }
+
+    private func hasDeclaration(name: String): Bool {
+        for (k in 0..t.items.size) {
+            if (t.word(k) != name) { continue }
+            if (["let", "var", "func", "class", "struct", "enum", "type", "import"].contains(t.word(k - 1)) ||
+                [":", "=>", "in"].contains(t.word(k + 1))) { return true }
+        }
+        false
+    }
+
+    private func literal(i: Int64, d: Diagnostic, name: String): ?EditSuggestion {
+        if (i < 5 || !["let", "var"].contains(t.word(i - 5)) || !t.isName(i - 4) ||
+            t.word(i - 3) != ":" || t.word(i - 1) != "=" || !endOfValue(i)) { return None }
+        let target = t.word(i - 2)
+        let variable = t.word(i - 4)
+        if (variable.size > 96 || target.size > 16) { return None }
+        let token = t.word(i)
+        if (token.size > 36) { return None }
+        if (!name.isEmpty()) {
+            if (name != token || hasDeclaration(name) || context.hasSimilarBinding(i, name)) { return None }
+            let n = numberWord(name) ?? return None
+            if (!fits(n, target)) { return None }
+            let reason = name + " 在这里会被当作变量名，而 " + variable + " 需要 " + target +
+                " 整数。如果你想表示数字 " + n.toString() + "，可以直接写 " + n.toString() + "。"
+            return edit("number_word", "把数字写成了未声明的名字", reason, i, i, n.toString())
+        }
+        if (d.code != "sema_mismatched_types" || !token.startsWith("\"") || !token.endsWith("\"") ||
+            token.size < 3 || !["expected '" + target + "', found 'Struct-String'",
+            "expected '" + target + "', found 'String'"].contains(d.hint)) { return None }
+        let text = token[1..token.size - 1]
+        if (target == "Bool" && ["true","false"].contains(text)) {
+            return edit("boolean_text", "布尔值写成了字符串", variable +
+                " 需要 Bool。去掉引号后才是布尔值。", i, i, text)
+        }
+        let n = numberWord(text) ?? (decimal(text) ?? return None)
+        if (!fits(n, target)) { return None }
+        let value = n.toString()
+        let reason = variable + " 需要 " + target + " 整数。引号里的内容是 String（字符串）。" +
+            if (numberWord(text).isSome()) {
+                "仅去掉引号会把 " + text + " 当作名字。如果要表示数字 " + value + "，请直接写数字。"
+            } else {
+                "如果要保留它的十进制数值，可以直接写 " + value + "。"
+            }
+        edit("integer_text", "整数写成了字符串", reason, i, i, value)
+    }
+
+    private func typo(i: Int64, name: String, clue: SourceClue): ?EditSuggestion {
+        if (hasDeclaration(name)) { return None }
+        if (clue.kind == "similar_function" || clue.kind == "similar_local") {
+            return edit(clue.kind, "可能拼错了名字",
+                "没有找到 " + name + "。如果你要用的是第 ${clue.start.line} 行声明的 " + clue.name +
+                "，请核对这两个名字的拼写。", i, i, clue.name)
+        }
+        None
+    }
+
+    private func property(i: Int64, matchInfo: SignatureEvidence): ?EditSuggestion {
+        if (matchInfo.kind != "prop" || matchInfo.hits.size != 1 || !matchInfo.hits[0].declaration.startsWith("prop ") ||
+            !t.isName(i) || t.word(i + 1) != "." || t.word(i + 2) != matchInfo.member ||
+            t.word(i + 3) != "(" || t.word(i + 4) != ")" || t.word(i - 1) == ".") { return None }
+        let token = source[t.items[i + 2].start..t.items[i + 4].end]
+        if (token != matchInfo.member + "()") { return None }
+        edit("property_read", "把属性当作函数调用了", matchInfo.owner + " 的 " + matchInfo.member +
+            " 是属性。直接读取它的值，不需要在后面加括号。", i + 2, i + 4, matchInfo.member)
+    }
+
+    // Limit range conversion to a unique immutable local array literal with
+    // known bounds. Never translate a list's slice(range) or an arbitrary API.
+    private func arrayLength(site: Int64): Int64 {
+        let name = t.word(site)
+        var count: Int64 = -1
+        for (k in 0..site) {
+            if (t.word(k) != name || !["let", "var"].contains(t.word(k - 1))) { continue }
+            if (count >= 0 || t.word(k - 1) != "let" || t.word(k + 1) != "=" || t.word(k + 2) != "[" ||
+                t.items[k].block != t.items[site].block) { return -1 }
+            let open = k + 2
+            if (!endOfValue(t.items[open].pair)) { return -1 }
+            let parts = t.parts(open)
+            for ((first, last) in parts) {
+                if (last != first + 1 || decimal(t.word(first)).isNone()) { return -1 }
+            }
+            count = parts.size
+        }
+        count
+    }
+
+    private func slice(i: Int64, matchInfo: SignatureEvidence): ?EditSuggestion {
+        if (matchInfo.owner != "Array" || matchInfo.member != "slice" || matchInfo.hits.size != 1 ||
+            !matchInfo.hits[0].declaration.contains("slice(start: Int64, len: Int64)") ||
+            i < 3 || t.word(i - 2) != "." || !t.isName(i - 3) || t.word(i - 4) == ".") { return None }
+        let first = decimal(t.word(i + 1)) ?? return None
+        let last = decimal(t.word(i + 4)) ?? return None
+        if (first < 0 || last <= first || last > arrayLength(i - 3)) { return None }
+        let original = source[t.items[i + 1].start..t.items[i + 4].end]
+        if (original != "${first}..${last}") { return None }
+        let length = last - first
+        edit("array_slice", "切片需要起点和长度", "需要 2 个参数，实际传入了 1 个。${original} 是一个范围。" +
+            "若从下标 ${first} 取到 ${last} 之前，长度是 ${last} − ${first} = ${length}。第二个参数要填长度。",
+            i + 1, i + 4, "${first}, ${length}")
+    }
+
+    func plan(i: Int64, d: Diagnostic, name: String, clues: Array<SourceClue>): ?EditSuggestion {
+        if (!context.enabled || i < 0 || d.severity != "error") { return None }
+        if (d.code == "sema_mismatched_types" || !name.isEmpty()) {
+            if (!name.isEmpty() && !clues.isEmpty()) {
+                if (clues.size == 1) { return typo(i, name, clues[0]) }
+                return None
+            }
+            return literal(i, d, name)
+        }
+        for (info in report.evidence) {
+            if (info.line != d.line || info.column != d.column) { continue }
+            if (d.code == "sema_no_match_operator_function_call") { return property(i, info) }
+            if (d.code == "sema_wrong_number_of_arguments" && clues.size == 1 && clues[0].kind == "range_argument") {
+                return slice(i, info)
+            }
+        }
+        None
+    }
+}

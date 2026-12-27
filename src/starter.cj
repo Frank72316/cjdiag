@@ -3,6 +3,7 @@ package cjdiag
 /** A fresh, small set of API signatures for SDK 1.0.5. IDs identify individual overloads. */
 public func starterCatalog(): Array<ApiEntry> {
     [
+        ApiEntry("Array.size", "Array", "prop size: Int64"),
         ApiEntry("Array.first", "Array", "prop first: Option<T>"),
         ApiEntry("Array.last", "Array", "prop last: Option<T>"),
         ApiEntry("Array.get", "Array", "func get(index: Int64): Option<T>"),
