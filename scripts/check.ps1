@@ -1,7 +1,12 @@
+param([switch]$KeepBuild)
 $ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot -Parent
 # cjpm 1.0.5 on Windows can fail when the project path contains non-ASCII characters.
-$stage = Join-Path ([IO.Path]::GetTempPath()) ('cjdiag-check-' + [guid]::NewGuid().ToString('N'))
+$tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
+$stage = Join-Path $tempRoot ('cjdiag-check-' + [guid]::NewGuid().ToString('N'))
+if ($stage -match '[^\x20-\x7e]') {
+    throw 'cjpm 1.0.5 needs an ASCII-only temporary path. Point TEMP to an English folder before retrying.'
+}
 $null = New-Item -ItemType Directory -Path $stage
 Write-Host "Build directory: $stage"
 foreach ($relative in @('src', 'examples')) {
@@ -19,11 +24,35 @@ try {
     cjpm build --skip-script
     if ($LASTEXITCODE -ne 0) { throw 'Library build failed' }
     # Do not launch std.testrunner.exe on Windows. CI runs the full suite on Linux.
-    foreach ($example in Get-ChildItem examples -Directory) {
+    $expected = @{
+        firstlook = @('cjdiag','input.cj','Int64','String')
+        quickstart = @('Array.slice','len: Int64','"character":29')
+        inspect = @('sema_wrong_number_of_arguments','input.cj:3:30')
+        lookup = @('log-range','row-cut','Log.cut')
+        export = @('"version":"2.1.0"','"startColumn":30')
+    }
+    foreach ($name in @('firstlook','quickstart','inspect','lookup','export')) {
+        $example = Get-Item -LiteralPath (Join-Path 'examples' $name)
         Push-Location $example.FullName
         try {
-            cjpm run --skip-script
-            if ($LASTEXITCODE -ne 0) { throw "Example failed: $($example.Name)" }
+            cjpm build --skip-script
+            if ($LASTEXITCODE -ne 0) { throw "Build failed: $name" }
+            $output = & (Join-Path $example.FullName 'target/release/bin/main.exe')
+            if ($LASTEXITCODE -ne 0) { throw "Example failed: $name (exit $LASTEXITCODE)" }
+            foreach ($marker in $expected[$name]) {
+                if (-not ($output -join "`n").Contains($marker)) { throw "Missing $marker in $name" }
+            }
+            if ($name -eq 'firstlook' -or $name -eq 'quickstart') { Write-Output $output }
+            Write-Output "PASS  $name"
         } finally { Pop-Location }
     }
-} finally { Pop-Location }
+} finally {
+    Pop-Location
+    if (-not $KeepBuild) {
+        $item = Get-Item -LiteralPath $stage
+        if ($item.FullName -eq $stage -and $item.Parent.FullName -eq $tempRoot.TrimEnd('\','/') -and
+            $item.Name -match '^cjdiag-check-[a-f0-9]{32}$' -and -not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            Remove-Item -LiteralPath $item.FullName -Recurse -Force
+        }
+    }
+}

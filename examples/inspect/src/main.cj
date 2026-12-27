@@ -5,6 +5,13 @@ import std.fs.File
 import std.convert.*
 
 main(args: Array<String>): Int64 {
+    try { return inspectRecord(args) } catch (_: Exception) {
+        println("读取失败。请检查 JSON 文件和源码路径，并确认退出码为整数。无参数时请在 examples/inspect 目录运行。")
+        return 2
+    }
+}
+
+private func inspectRecord(args: Array<String>): Int64 {
     if (args.size != 0 && args.size != 2 && args.size != 3) {
         println("usage: inspect [stderr.json exitCode [source.cj]]")
         return 2

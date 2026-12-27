@@ -2,46 +2,74 @@
 
 [GitCode 主仓库](https://gitcode.com/A72316/cjdiag) · [GitHub 同步副本](https://github.com/Frank72316/cjdiag) · [参与贡献](CONTRIBUTING.md) · [MIT](LICENSE)
 
-用仓颉写的离线编译诊断库。把一次 `cjc --diagnostic-format=json` 的标准错误输出和退出码传给库，就能得到报错类型、文件、行列和下一步建议。适合 IDE 插件、代码检查工具和课程平台。仅依赖仓颉标准库，运行时不访问网络，不需要密钥或 Doctor 服务。
+把一次仓颉编译的报错转成中文解释、源码位置和相关 API 声明。可用于编辑器、课程平台和 CI。只依赖仓颉标准库，运行时不联网，不需要 Doctor 服务或 API Key。
 
-## 安装
+## 第一次用，从空项目开始
 
-使用仓颉 SDK 1.0.5。在使用方项目的 `cjpm.toml` 中加入以下依赖。首次从 GitCode 下载时需要联网。
+需要仓颉 SDK 1.0.5。先在空目录执行 `cjpm init --name firstlook`。如果已有仓颉项目，跳过初始化。Windows 建议使用 `D:\cj\firstlook` 这样的英文路径。
+
+**第一步，添加一行依赖。** 打开 `cjpm.toml`，找到已有的 `[dependencies]`，把下面一行放在它下方。仅当文件里没有这个区段时才新增区段标题。
 
 ```toml
-[dependencies]
-  cjdiag = { git = "https://gitcode.com/A72316/cjdiag.git", tag = "v0.4.0" }
+cjdiag = { git = "https://gitcode.com/A72316/cjdiag.git", tag = "v0.5.0" }
 ```
 
-完全离线时，解压源码并把依赖改成 `cjdiag = { path = "../cjdiag" }`。库只用仓颉标准库，无需下载模型或文档包。
+首次使用 Git 地址需要联网。完全离线时，解压本仓库到项目的同级目录 `cjdiag`，将上面那一行换成 `cjdiag = { path = "../cjdiag" }`。
 
-## 用一次调用看懂报错
-
-进入 [examples/quickstart](examples/quickstart) 执行 `cjpm run`。它读取一份随附的真实编译记录和对应源码。
+**第二步，试一条类型错误。** 在新建项目的 `src/main.cj` 里保留开头的 `package firstlook`，把其余内容替换为下面的代码。示例的源码和诊断都在字符串里，无需另建文件。
 
 ```cangjie
 import cjdiag.*
-import std.fs.File
 
 main() {
-    let source = String.fromUtf8(File.readFrom("input.cj.txt"))
-    let raw = String.fromUtf8(File.readFrom("slice.json"))
-    // 示例编译的退出码是 1。接入实际编译时请传入真实退出码。
+    let source = #"main() { let n: Int64 = "three"; println(n) }"#
+    // 这是精简过的 cjc 1.0.5 诊断。下面的 1 是这次编译的退出码。
+    let raw = #"{"Diags":[{
+        "DiagKind":"sema_mismatched_types", "Severity":"error",
+        "Message":"mismatched types",
+        "Location":{"File":"input.cj","Line":1,"Column":25},
+        "MainHint":{"Content":"expected 'Int64', found 'Struct-String'"}
+    }],"Num":{"Errors":1}}"#
     let view = diagnose(source, "input.cj", raw, 1)
-    if (let Some(issue) <- view.primary) {
-        println(issue.advice.title)
-        println(issue.advice.reason)
-        println(issue.advice.action)
-    }
-    for (call in view.signatures.evidence) {
-        for (hit in call.hits) { println(hit.declaration) }
-    }
+    println("cjdiag 已就绪。以下是样例 input.cj 的诊断。")
+    println(view.toText())
 }
 ```
 
-`scores.slice(1..3)` 为什么会报错？这里的 `scores` 是数组，编译器提示调用只给了一个参数。库会把报错定位到 `(1..3)`，展示数组方法的声明 `func slice(start: Int64, len: Int64): Array<T>`。另一个类型 `ArrayList` 的同名方法接受范围，不能把两者混用。
+**第三步，执行 `cjpm run`。** 看到下面的第一行，说明库已能调用。后面几行讲的是示例源码中的类型错误。
 
-[接入自己的编译流程](docs/quickstart.md) · [只解析诊断 JSON](examples/inspect) · [自定义签名目录](examples/lookup)
+```text
+cjdiag 已就绪。以下是样例 input.cj 的诊断。
+编译未通过。
+第 1 行  错误  表达式的类型不匹配
+这里需要 Int64（整数），实际得到的是 String（字符串）。
+对照期望类型和实际类型，检查赋值、函数实参或返回值。需要转换时先确认转换规则。
+```
+
+## 换成自己的程序
+
+传入编译时的原始源码、与 `Location.File` 完全相同的文件名、`cjc --diagnostic-format=json` 的标准错误文本和实际退出码。库只读这些输入，既不启动编译器，也不执行被诊断的代码。[如何采集这四个输入](docs/quickstart.md)
+
+| 需要的结果 | 调用 |
+| --- | --- |
+| 给人看的中文说明 | `view.toText()` |
+| 对接网站或脚本的结构化结果 | [`view.toJson()`](docs/feedback.md) |
+| 第一条主要诊断 | `view.primary` |
+| 编辑器高亮范围 | `view.editorJson` |
+| 对象类型、命中理由和候选声明 | `view.signatures.evidence` |
+| 整次编译的状态和原始主诊断字段 | `view.result` |
+
+## 项目里的五个独立示例
+
+从仓库根目录进入下列任一目录后运行 `cjpm run`。Windows 目录含中文时可以在根目录运行 `./scripts/check.ps1`，脚本会在临时目录构建和检查全部示例。
+
+| 目录 | 用途 |
+| --- | --- |
+| [firstlook](examples/firstlook) | 上面的示例，无需其他文件 |
+| [quickstart](examples/quickstart) | 加载随包的真实诊断，区分数组和列表的同名 `slice` 方法 |
+| [inspect](examples/inspect) | 解析用户提供的编译器 JSON，显示源文件行列 |
+| [lookup](examples/lookup) | 接入自定义签名目录，对比开关对象类型约束后的排序 |
+| [export](examples/export) | 输出静态分析工具可以读取的 SARIF 报告 |
 
 ## 怎么判断编译状态
 
@@ -50,7 +78,7 @@ main() {
 - `compile_passed` 表示退出码与编译成功一致。仍需另行验证程序输出。
 - `compile_failed` 表示退出码为 1 且编译器报告错误。若 `parseState == "partial"`，有诊断缺失或字段不完整。
 - `tool_error` 表示数据损坏、编译器异常或状态不一致。空输出仅在退出码 0 时视作成功。
-- `toJson()` 输出规范化的主诊断，不附带原始 JSON。消息和文件名可能含敏感信息，发布前须自行检查。
+- `view.result.toJson()` 输出规范化的主诊断，不附带原始 JSON。消息和文件名可能含敏感信息，发布前须自行检查。
 
 ## 更多用法
 

@@ -4,6 +4,13 @@ import cjdiag.*
 import std.fs.File
 
 main(): Int64 {
+    try { return showRecord() } catch (_: Exception) {
+        println("无法读取入门样例。请在含 input.cj.txt 和 slice.json 的 examples/quickstart 目录运行。")
+        return 2
+    }
+}
+
+private func showRecord(): Int64 {
     // Use the saved cjc output and matching input. No compiler or network is started here.
     let source = String.fromUtf8(File.readFrom("input.cj.txt"))
     let stderr = String.fromUtf8(File.readFrom("slice.json"))
@@ -14,7 +21,7 @@ main(): Int64 {
             println(span.start.lineText)
             println("出错片段  " + source[span.start.byteOffset..span.end.byteOffset])
         }
-        println(issue.advice.reason)
+        println(issue.reason)
         println(issue.advice.action)
     }
     for (call in report.signatures.evidence) {

@@ -1,0 +1,95 @@
+"""Exercise what an outside consumer actually installs. Python 3.9+ and SDK 1.0.5."""
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+PROGRAM = Path('target/release/bin') / ('main.exe' if os.name == 'nt' else 'main')
+
+
+def require(ok, detail):
+    if not ok:
+        raise SystemExit(detail)
+
+
+def run(cmd, cwd, expected=0):
+    p = subprocess.run(cmd, cwd=cwd, capture_output=True, encoding='utf-8', timeout=120,
+                       errors='replace', stdin=subprocess.DEVNULL)
+    if p.returncode != expected:
+        raise SystemExit(f'{cwd.name} / {cmd[0]} exit {p.returncode} (expected {expected})\n{p.stdout}\n{p.stderr}')
+    return p.stdout
+
+
+def compiled(path):
+    run(['cjpm', 'build', '--skip-script'], path)
+    require((path / PROGRAM).is_file(), 'Consumer executable not found')
+    return run([path / PROGRAM], path)
+
+
+def fenced(text, language):
+    return text.split(chr(96) * 3 + language + '\n', 1)[1].split(chr(96) * 3, 1)[0].strip()
+
+
+def fresh_consumer(base, dependency):
+    project = base / 'blank'
+    project.mkdir()
+    run(['cjpm', 'init', '--name', 'firstlook'], project)
+    manifest = project / 'cjpm.toml'
+    original = manifest.read_text(encoding='utf-8')
+    require(original.count('[dependencies]') == 1, 'Check the SDK project template')
+    manifest.write_text(original.replace('[dependencies]', '[dependencies]\n  ' + dependency), encoding='utf-8')
+    main = project / 'src/main.cj'
+    package = main.read_text(encoding='utf-8').splitlines()[0]
+    main.write_text(package + '\n\n' + fenced(readme, 'cangjie') + '\n', encoding='utf-8')
+    actual = compiled(project).strip()
+    require(actual == fenced(readme, 'text'), 'README program output differs:\n' + actual)
+    print('PASS  new cjpm project using the README only')
+
+
+readme = (ROOT / 'README.md').read_text(encoding='utf-8')
+dep = fenced(readme, 'toml')
+version = re.search(r'(?m)^\s*version\s*=\s*"([^"]+)"', (ROOT / 'cjpm.toml').read_text()).group(1)
+require(dep == 'cjdiag = { git = "https://gitcode.com/A72316/cjdiag.git", tag = "v' + version + '" }',
+        'README must give a single GitCode dependency at the package version')
+require('cjdiagVersion(): String { "' + version + '" }' in (ROOT / 'src/feedback.cj').read_text(encoding='utf-8'),
+        'Version returned to consumers must match the manifest')
+require(sys.argv[1:] in ([], ['--published']), 'Usage: check-examples.py [--published]')
+with tempfile.TemporaryDirectory(prefix='cjdiag-consumer-') as folder:
+    base = Path(folder)
+    if sys.argv[1:] == ['--published']:
+        fresh_consumer(base, dep)
+    else:
+        lib = base / 'cjdiag'
+        shutil.copytree(ROOT / 'src', lib / 'src')
+        shutil.copyfile(ROOT / 'cjpm.toml', lib / 'cjpm.toml')
+        shutil.copytree(ROOT / 'examples', lib / 'examples', ignore=shutil.ignore_patterns('target', 'cjpm.lock'))
+        fresh_consumer(base, 'cjdiag = { path = "../cjdiag" }')
+        samples = lib / 'examples'
+        for item in sorted(samples.iterdir()):
+            if not item.is_dir():
+                continue
+            output = compiled(item)
+            if item.name == 'firstlook':
+                require(output.strip() == fenced(readme, 'text'), 'Unexpected firstlook output')
+            elif item.name == 'export':
+                result = json.loads(output)['runs'][0]['results'][0]
+                require(result['ruleId'] == 'sema_wrong_number_of_arguments', 'Unexpected SARIF rule')
+                run([item / PROGRAM, 'missing'], item, 2)
+            elif item.name == 'inspect':
+                require(json.loads(output.splitlines()[0])['status'] == 'compile_failed', 'Expected saved error')
+                run([item / PROGRAM, 'absent.json', '1'], item, 2)
+                run([item / PROGRAM, 'slice.json', 'invalid'], item, 2)
+            elif item.name == 'lookup':
+                require(output.splitlines()[:2] == ['log-range', 'row-cut'], 'Wrong receiver ordering')
+            elif item.name == 'quickstart':
+                require('Array.slice' in output and '实际传入了 1 个' in output, 'Unexpected slice output')
+                require(json.loads(output.splitlines()[-1])[0]['range']['start']['character'] == 29, 'Invalid LSP position')
+                run([item / PROGRAM], base, 2)
+            else:
+                raise SystemExit('Add an output check for example ' + item.name)
+            print('PASS ', item.name)

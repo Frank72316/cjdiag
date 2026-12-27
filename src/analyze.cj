@@ -6,6 +6,9 @@ import std.collection.*
 public class Issue {
     Issue(public let diagnostic: Diagnostic, public let advice: Guidance, public let span: ?SourceRange,
           public let identifier: String) {}
+
+    /** A one-line reason derived from trusted patterns in cjc fields. */
+    public prop reason: String { get() { diagnosticReason(this) } }
 }
 
 // Some cjc undeclared-name hints span one byte, even on a multi-byte name.
@@ -40,6 +43,12 @@ private func confirmedName(index: SourceIndex, names: HashMap<Int64, String>, d:
 public class Analysis {
     Analysis(public let result: CompileResult, public let issues: Array<Issue>,
         public let signatures: SignatureReport, public let editorJson: String) {}
+
+    /** Render concise feedback for a terminal. Never includes the whole source. */
+    public func toText(): String { analysisText(this) }
+
+    /** A versioned bridge format. editorJson remains the LSP representation. */
+    public func toJson(): String { analysisJson(this) }
 
     /** First error, or the first warning/note when there are no errors. */
     public prop primary: ?Issue {

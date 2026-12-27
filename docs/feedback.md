@@ -1,0 +1,30 @@
+# 给终端和工作台提供同一份诊断
+
+`let view = diagnose(source, file, raw, exitCode)` 产生一份按文件筛选的 `Analysis`。需要多次处理时可保留 `OfflineAnalyzer()` 并调用它的 `analyze` 方法。
+
+- `view.toText()` 适合直接打印。它将已识别的类型不匹配、参数个数和未声明标识符写成中文，列出参考声明。不能可靠识别的内容保留编译器信息。
+- `view.toJson()` 给其他程序使用。它不包含整个源文件、原始日志或文件路径。名称、编译器消息和自定义接口声明仍可能包含私人内容，输出前须自行检查。
+- `view.editorJson` 保持 UTF-16 的 LSP 诊断数组。`view.result.toJson()` 保留从编译器解析的主诊断。两者与本文的展示格式分开维护。
+
+## 展示格式 1
+
+每次调用返回一个 JSON 对象。接收方应先检查 `schemaVersion` 和 `status`，再读取条目，不要根据空数组判断编译成功。
+
+| 字段 | 含义 |
+| --- | --- |
+| `schemaVersion`、`libraryVersion` | 整数 1 与生成报告的库版本，后者由 `cjdiagVersion()` 提供 |
+| `status`、`exitCode`、`parseState` | 整次编译的判定、进程退出码和解析完整度 |
+| `diagnosticCount` | 整次编译解析出的主诊断数，包括其他文件 |
+| `issues` | 按原顺序列出所选文件的诊断。每条含编译器 `code`、`severity`、`line`、`column`、`range`，以及 `matched`、`identifier`、`title`、`reason`、`action` |
+| `evidence` | 按调用点列出 `line`、`column`、`owner`、`member`、`kind` 和 `hits`。每个候选含 `id`、`declaration` 和相对分数 `score` |
+| `fallbackReason` | 有签名匹配时为空。没有时说明放弃匹配的原因，见[签名说明](signatures.md) |
+
+编译器的 `line` 和 `column` 从 1 开始，列按 UTF-8 字节计。`range.start` 和 `range.end` 含零基的 `line` 与 UTF-16 `character`，右端不包含在选区内。`range.fromHint` 表示是否使用编译器的有效提示范围。主位置失效时 `range` 为 null。不要把显示宽度当成上述任何一种列号。
+
+`matched` 只说明命中内置说明规则。确认过的 `identifier` 可单独显示，但不改变编译器位置。关联 API 时按同一文件的行与字节列共同匹配，不能仅按行或只用第一个结果。候选顺序不是正确率，不能据此自动改写程序。
+
+## 失败时怎样处理
+
+- `tool_error` 时不要渲染修复或高亮，提示检查工具链、输出和退出码。
+- `partial` 时说明信息不完整。文件名不匹配、没有足够的类型信息、语法损坏时都可以不显示 API 匹配。
+- 原始源码、文件名或编译记录变更后，丢弃前一次展示结果。网页异步请求还应检查响应所属记录与当前记录是否相同。

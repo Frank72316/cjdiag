@@ -23,3 +23,9 @@
 `50daefb7663ac07f1e14ef6c8921e696952d176b` 于北京时间 21:22:01 创建，GitCode 和 GitHub 已同步，两端 `v0.3.0` 指向同一提交。[Linux 检查](https://github.com/Frank72316/cjdiag/actions/runs/52114906102)于 21:22:15 创建，结果成功，含单元测试、示例和真实 cjc 调用。独立的新工程从 GitCode 使用标签拉取后成功运行。
 
 本节所在提交加入 SARIF 导出、完整标识符核对和转换程序，原始编译器位置不变。
+
+## 2026-12-27 · 首次安装与展示接口
+
+`f5c24827f488d228e42bb9cc92356401a9642a4b` 于北京时间 21:24:59 提交，两端 main 与 `v0.4.0` 核对一致。[Linux 检查](https://github.com/Frank72316/cjdiag/actions/runs/52115262917)于北京时间 21:25:14 创建，结果成功。已从 GitCode 按标签拉取并在独立工程使用。Doctor 的[跨项目复核](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52115452595)和[工作台检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52115452600)均通过。
+
+本节所在提交加入空项目试装、终端与结构化结果、新手入门和失败用例。检查记录见[共同进度](cjdiag-progress.md)。
