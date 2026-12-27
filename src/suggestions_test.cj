@@ -96,3 +96,67 @@ func sliceChecksTypeBoundsAndComments(): Unit {
         @Expect(report.primary.getOrThrow().suggestion.isNone())
     }
 }
+
+private func changeCase(prefix: String, tail: String, code: String, message: String, hint: String): Issue {
+    let d = Diagnostic(code, "error", message, hint, "x.cj", 1, prefix.size + 1)
+    let result = CompileResult(1, "compile_failed", "complete", "", [d])
+    OfflineAnalyzer().analyze(prefix + tail, "x.cj", result).primary.getOrThrow()
+}
+
+@Test
+func checkSeparateEditAndErrorLocations(): Unit {
+    let source = "main() {\r\n    let n = 5\r\n    n += 1\r\n    println(n)\r\n}"
+    let d = Diagnostic("sema_cannot_assign_to_immutable", "error", "cannot assign to immutable value",
+        "", "x.cj", 3, 5)
+    let report = OfflineAnalyzer().analyze(source, "x.cj", CompileResult(1, "compile_failed", "complete", "", [d]))
+    let issue = report.primary.getOrThrow()
+    let edit = issue.suggestion.getOrThrow()
+    @Expect(issue.diagnostic.line, 3)
+    @Expect(edit.start.line, 2)
+    @Expect(issue.clues[0].name, "let")
+    @Expect(edit.kind, "mutable_binding")
+    @Expect(edit.applyTo(source).getOrThrow().contains("var n = 5"))
+    @Expect(report.toText().contains("第 2 行  建议修改"))
+    let code = "sema_cannot_assign_to_immutable"
+    let message = "cannot assign to immutable value"
+    let a = changeCase("main() { let x=5; if(true) { ", "x = 4 } }", code, message, "")
+    @Expect(a.suggestion.isNone())
+    let b = changeCase("main() { let n=1; obj.", "n = 6 }", code, message, "")
+    @Expect(b.suggestion.isNone())
+}
+
+@Test
+func distinguishAssignmentsCallsAndProperties(): Unit {
+    let code = "sema_mismatched_types"
+    let condition = "expected 'Bool', found 'Unit'"
+    let call = "expected 'Bool', found '() -> Bool'"
+    let start = "main() { if ("
+    let a = changeCase(start, "x = 1) {} }", code, "", condition)
+    @Expect(a.suggestion.getOrThrow().after, "==")
+    @Expect(changeCase(start, "x = 1) {} }", code, "", call).suggestion.isNone())
+    @Expect(changeCase(start, "x = f()) {} }", code, "", condition).suggestion.isNone())
+    let b = changeCase(start, "s.isEmpty) {} }", code, "", call)
+    @Expect(b.suggestion.getOrThrow().after, "isEmpty()")
+    @Expect(changeCase(start, "s.isEmpty) {} }", code, "", condition).suggestion.isNone())
+    let field = "sema_not_member_of"
+    let array = "'length' is not a member of struct 'Array<Int64>'"
+    let c = changeCase("main() { let n = a.", "length() }", field, array, "")
+    @Expect(c.suggestion.getOrThrow().after, "size")
+    @Expect(changeCase("main() { let n = a.", "length() }", field, "other", "").suggestion.isNone())
+}
+
+@Test
+func theUseOfAnUnresolvedNameMatters(): Unit {
+    let output = nameCase("main() { println(", "price", ") }").primary.getOrThrow()
+    @Expect(output.action.contains("println(\"price\")"))
+    @Expect(output.suggestion.isNone())
+    let collection = nameCase("main() { let a = ", "ArrayList", "<Int64>() }").primary.getOrThrow()
+    @Expect(collection.action.contains("import std.collection.ArrayList"))
+    @Expect(collection.suggestion.isNone())
+    let boolean = nameCase("main() { let ok: Bool = ", "False", " }").primary.getOrThrow()
+    @Expect(boolean.suggestion.getOrThrow().after, "false")
+    let wrongType = nameCase("main() { let n: Int64 = ", "False", " }").primary.getOrThrow()
+    @Expect(wrongType.suggestion.isNone())
+    let function = nameCase("main() { ", "printLn", "(4) }").primary.getOrThrow()
+    @Expect(function.action.contains("println"))
+}

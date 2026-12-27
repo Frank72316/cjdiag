@@ -97,7 +97,8 @@ public class OfflineAnalyzer {
             let suggestion: ?EditSuggestion = if (result.parseState == "complete" && result.status == "compile_failed") {
                 planner.plan(at, d, name, clues)
             } else { None }
-            issues.add(Issue(d, guidance(d), spans[issues.size], name, clues, suggestion))
+            let advice = if (suggestion.isNone()) { context.adviceAt(at, d, name, clues) } else { guidance(d) }
+            issues.add(Issue(d, advice, spans[issues.size], name, clues, suggestion))
         }
         Analysis(result, issues.toArray(), report, editorDiagnostics(positions, file, result))
     }

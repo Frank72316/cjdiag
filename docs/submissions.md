@@ -35,3 +35,9 @@
 `65935b7f79e9af13844f2767205fc20dabdd59c7` 于北京时间 21:43:07 提交，GitCode、GitHub 的 main 与 v0.5.0 均核对一致。[推送检查](https://github.com/Frank72316/cjdiag/actions/runs/52117415644)于 21:43:22 创建并通过。精确上传完成时间未留存。
 
 下游 Doctor 使用 v0.5.0 的 `ee068f25669a3d9174ef2a208c5f4af0e701c01a` 已在两端同步。[接入检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52118822259)与[原生和工作台检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52118822292)均成功。本节所在提交新增源码线索、受限的单处修改和真实编译器回归脚本。最初入门样例没有再显示实际类型 String，Windows 检查检出了这一遗漏，已把实际类型补回说明。
+
+## 2026-12-27 · 单文件复查与常用编译错误
+
+`43f4ee848b96075adcd65aa9e7715c1e9462a8d1` 于北京时间 22:07:01 提交，GitCode 和 GitHub 的 main 与 v0.6.0 均已核对。[Linux 检查](https://github.com/Frank72316/cjdiag/actions/runs/52120259787)于 22:07:18 创建并成功。从 GitCode 标签实际新建了消费项目。工作台 `b37d30ba71fbafd4feb5fbf73c2a9480cd5bd6e5` 同步完成，两个平台的主分支均已核对。[接入检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52121017910)和[主检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52121017847)均通过。平台精确上传完成时间未留存。
+
+本节所在提交增加 CLI 及其 Windows、Linux 检查，扩展库内的条件判断、赋值、类型和数组修复。Windows 已通过新工程、6 个示例、文件和标准输入、错误路径与 60 个真实编译回归程序。可复核范围见[共同进度](cjdiag-progress.md)。

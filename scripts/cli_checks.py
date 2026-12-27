@@ -1,0 +1,81 @@
+"""Exercise the installed command using only local, author-written programs."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+
+
+def install_binary(built, directory, manifest):
+    directory.mkdir(parents=True, exist_ok=False)
+    target = directory / ('cjdiag.exe' if os.name == 'nt' else 'cjdiag')
+    # The manifest must be in place before Windows first starts this image.
+    if os.name == 'nt':
+        shutil.copyfile(manifest, directory / 'cjdiag.exe.manifest')
+    shutil.copy2(built, target)
+    return target
+
+
+def check_cli(program, folder, version):
+    """Check file, pipe, demo, compiler and user error paths. Never run a submitted binary."""
+    def expect(ok, message):
+        if not ok:
+            raise RuntimeError(message)
+
+    def invoke(*flags, rc=1, data=b'', environment=None):
+        p = subprocess.run([program, *flags], cwd=folder, input=data, capture_output=True,
+                           env=environment, timeout=110)
+        expect(p.returncode == rc and not p.stderr,
+               f'{flags!r} expected {rc}, got {p.returncode}: {p.stdout[:240]!r} {p.stderr[:240]!r}')
+        output = p.stdout.decode('utf-8')
+        if '--json' not in flags:
+            return output
+        report = json.loads(output)
+        expect(report['schemaVersion'] == 1, 'Unexpected CLI output')
+        if rc == 2:
+            expect('error' in report, 'Missing CLI error message')
+        else:
+            expect(report['executed'] is False, 'The command must not run source')
+            expect(report['original']['libraryVersion'] == version, 'CLI and library versions differ')
+            expect(report['verificationRequested'] == ('--verify' in flags), 'Incorrect verification flag')
+        return report
+
+    expect(invoke('--version', rc=0).strip() == version, 'CLI --version')
+    expect('--verify' in invoke('--help', rc=0), 'CLI usage')
+    report = invoke('--json', '--verify', '--demo')
+    edit = report['original']['issues'][0]['suggestion']
+    expect((edit['before'], edit['after']) == ('three', '3'), 'Demo edit')
+    expect(report['verification']['status'] == 'compile_passed', 'Demo recompile')
+    exercise = folder / '练习 & 检查 s'
+    exercise.mkdir()
+    source = exercise / '第 1 题.cj'
+    raw = 'main() {\r\n    let 张数: Int16 = twelve\r\n    println(张数)\r\n}\r\n'.encode()
+    source.write_bytes(raw)
+    printed = invoke('--verify', source)
+    expect('twelve → 12' in printed and '建议副本已重新编译通过' in printed, printed)
+    expect(source.read_bytes() == raw and list(exercise.iterdir()) == [source], 'Changed the original folder')
+    report = invoke('--json', source)
+    expect(report['verification'] is None and report['original']['status'] == 'compile_failed', 'Implicit retry')
+    good = 'main() { println("已编译，未运行") }\n'.encode()
+    data = invoke('--json', '--verify', '--stdin', data=good, rc=0)
+    expect(data['original']['status'] == 'compile_passed' and data['verification'] is None,
+           'Retry on successful input')
+    multiple = b'main() { let n: Int64 = three; println(n); println(missing) }\n'
+    data = invoke('--json', '--verify', '--stdin', data=multiple)
+    expect(data['original']['diagnosticCount'] == 2 and data['verification']['status'] == 'compile_failed'
+           and data['verification']['issues'][0]['identifier'] == 'missing', 'Second error was lost')
+    data = invoke('--json', '--verify', '--stdin', data=b'main() { println(unknown) }\n')
+    expect(data['verification'] is None and data['original']['issues'][0]['suggestion'] is None,
+           'Guessed an unknown name')
+    expect('println("unknown")' in data['original']['issues'][0]['action'], 'No contextual output hint')
+    data = invoke('--json', '--verify', '--stdin',
+                  data=b'main() { let a = ArrayList<Int64>(); println(a.size) }')
+    expect('import std.collection.ArrayList' in data['original']['issues'][0]['action']
+           and data['verification'] is None, 'Missing standard library hint')
+    for invalid in [b'', b'\0', b'   ', b'\xff', b'x' * 65537]:
+        invoke('--json', '--stdin', data=invalid, rc=2)
+    for extra in [[], ['--demo', '--stdin'], ['--demoo'], [source, source],
+                  ['--stdin', source], ['missing.cj'], ['config.txt']]:
+        invoke('--json', *extra, rc=2)
+    invoke('--json', '--demo', rc=2, environment={**os.environ, 'CANGJIE_HOME': str(folder / 'absent')})
+    print('PASS  CLI: Unicode paths, unchanged sources, demo, pipe, second error, no guess, invalid inputs')

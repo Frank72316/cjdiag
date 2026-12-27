@@ -4,6 +4,10 @@
 
 把一次仓颉编译的报错转成中文解释、源码位置和相关 API 声明。可用于编辑器、课程平台和 CI。只依赖仓颉标准库，运行时不联网，不需要 Doctor 服务或 API Key。
 
+**只想检查自己的程序？** 有 SDK 1.0.5 和 Python 3.9+ 时，在本仓库根目录运行 `python3 scripts/build-cli.py --out ../cjdiag-bin`，Windows 可将 `python3` 换成 `py -3`。然后执行 `../cjdiag-bin/cjdiag --verify main.cj`，把文件名换成你的源码路径。也可用 `--demo` 替换文件路径。工具只编译临时副本。[命令行用法和限制](examples/cli/README.md)
+
+**要接入自己的编辑器或课程工具？** 按下面三步导入静态库。库本身只处理已有的编译结果。
+
 ## 第一次用，从空项目开始
 
 需要仓颉 SDK 1.0.5。先在空目录执行 `cjpm init --name firstlook`。如果已有仓颉项目，跳过初始化。Windows 建议使用 `D:\cj\firstlook` 这样的英文路径。
@@ -11,7 +15,7 @@
 **第一步，添加一行依赖。** 打开 `cjpm.toml`，找到已有的 `[dependencies]`，把下面一行放在它下方。仅当文件里没有这个区段时才新增区段标题。
 
 ```toml
-cjdiag = { git = "https://gitcode.com/A72316/cjdiag.git", tag = "v0.6.0" }
+cjdiag = { git = "https://gitcode.com/A72316/cjdiag.git", tag = "v0.7.0" }
 ```
 
 首次使用 Git 地址需要联网。完全离线时，解压本仓库到项目的同级目录 `cjdiag`，将上面那一行换成 `cjdiag = { path = "../cjdiag" }`。
@@ -47,7 +51,7 @@ n 需要 Int64 整数。引号里的内容是 String（字符串）。仅去掉�
 请确认意图后修改副本，再编译并检查输出。
 ```
 
-如果你把 `"three"` 的引号删掉，编译器会把 `three` 视作变量。这个库还会核对整数声明，并提示可改成 `3`。[查看可确认的修改、放弃条件和 36 例回归检查](docs/clues.md)。
+如果你把 `"three"` 的引号删掉，编译器会把 `three` 视作变量。这个库还会核对整数声明，并提示可改成 `3`。[查看可确认的修改、放弃条件和 60 例回归检查](docs/clues.md)。
 
 ## 换成自己的程序
 
@@ -64,12 +68,13 @@ n 需要 Int64 整数。引号里的内容是 String（字符串）。仅去掉�
 | 对象类型、命中理由和候选声明 | `view.signatures.evidence` |
 | 整次编译的状态和原始主诊断字段 | `view.result` |
 
-## 项目里的五个独立示例
+## 项目里的六个独立示例
 
 从仓库根目录进入下列任一目录后运行 `cjpm run`。Windows 目录含中文时可以在根目录运行 `./scripts/check.ps1`，脚本会在临时目录构建和检查全部示例。
 
 | 目录 | 用途 |
 | --- | --- |
+| [cli](examples/cli) | 检查自己的单个 `.cj` 文件，可选重新编译建议副本，支持管道和 JSON |
 | [firstlook](examples/firstlook) | 上面的示例，无需其他文件 |
 | [quickstart](examples/quickstart) | 加载随包的真实诊断，区分数组和列表的同名 `slice` 方法 |
 | [inspect](examples/inspect) | 解析用户提供的编译器 JSON，显示源文件行列 |

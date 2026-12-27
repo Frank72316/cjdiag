@@ -7,6 +7,8 @@ import shutil
 import subprocess
 import tempfile
 import sys
+sys.dont_write_bytecode = True
+from cli_checks import check_cli, install_binary
 
 ROOT = Path(__file__).resolve().parents[1]
 PROGRAM = Path('target/release/bin') / ('main.exe' if os.name == 'nt' else 'main')
@@ -74,7 +76,10 @@ with tempfile.TemporaryDirectory(prefix='cjdiag-consumer-') as folder:
             if not item.is_dir():
                 continue
             output = compiled(item)
-            if item.name == 'firstlook':
+            if item.name == 'cli':
+                cli = install_binary(item / PROGRAM, base / '诊断 工具', item / 'cjdiag.exe.manifest')
+                check_cli(cli, base, version)
+            elif item.name == 'firstlook':
                 require(output.strip() == fenced(readme, 'text'), 'Unexpected firstlook output')
             elif item.name == 'export':
                 result = json.loads(output)['runs'][0]['results'][0]

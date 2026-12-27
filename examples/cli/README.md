@@ -1,0 +1,46 @@
+# 用自己的 .cj 文件查错
+
+这是静态库的一个独立调用示例。它会在临时目录启动你指定的 SDK 编译器，库本身不启动进程。只检查自己信任的单文件程序。不能用它代替运行陌生代码所需的隔离环境。
+
+## 在 Windows 上第一次使用
+
+安装并配置仓颉 SDK 1.0.5，确认 `cjc --version` 输出 `1.0.5`，`CANGJIE_HOME` 指向 SDK 根目录。下载并解压项目源码，在仓库根目录的 PowerShell 中执行以下命令。请选尚不存在的输出文件夹。
+
+```powershell
+py -3 scripts/build-cli.py --out ../cjdiag-bin
+../cjdiag-bin/cjdiag.exe --verify --demo
+../cjdiag-bin/cjdiag.exe --verify "D:\作业\练习 1.cj"
+```
+
+构建命令要求 Python 3.9+。运行已编译的工具只需 SDK 环境。Windows 下将 `cjdiag.exe.manifest` 与 `cjdiag.exe` 放在一起，首次启动前就要放好。清单让支持[进程 UTF-8 代码页](https://learn.microsoft.com/en-us/windows/apps/design/globalizing/use-utf8-code-page)的 Windows 为本程序启用 UTF-8，便于识别中文文件名。它不更改系统设置。旧版 CJPM 的构建临时路径仍建议只含英文。`scripts/build-cli.py` 使用独立临时目录，附加 `--check` 可以运行开发检查。
+
+## 在 Linux 上第一次使用
+
+先加载 SDK 1.0.5 的 `envsetup.sh`，再在仓库根目录执行下面的命令。
+
+```sh
+python3 scripts/build-cli.py --out ../cjdiag-bin
+../cjdiag-bin/cjdiag --verify --demo
+../cjdiag-bin/cjdiag --json --verify --stdin < main.cj
+```
+
+## 如何看结果
+
+`--demo` 里有一行 `let count: Int64 = three`。工具指出 `three` 在这里被当作名字。如果指数字三，完整的一行应写成 `let count: Int64 = 3`。加上 `--verify` 后，会在临时目录把首条错误的建议应用一次，再交给 cjc 编译。看到“建议副本已重新编译通过”后，自行确认要表达的意思，修改自己的副本，再按题意检查输出。
+
+| 需要做什么 | 传入的参数 | 结果 |
+| --- | --- | --- |
+| 只检查一次 | `main.cj` | 原始程序的中文反馈 |
+| 核对建议 | `--verify main.cj` | 有明确改法时多编译一次。其他错误会继续显示 |
+| 脚本接入 | `--json --verify main.cj` | 输出 UTF-8 JSON，不混入终端说明 |
+| 不把源码写入项目目录 | `--stdin` | 从标准输入读取 UTF-8 字节直到 EOF。仍会写入临时文件 |
+| 查看版本或帮助 | `--version` 或 `--help` | 不编译源码 |
+
+退出码以原程序为准。`0` 表示原程序编译通过，`1` 表示原程序有编译错误，即使建议副本通过，仍返回 `1`。`2` 表示工具、输入或 SDK 出错，不能推断代码对错。请直接运行构建产物，便于脚本拿到实际退出码。
+
+## 输出与限制
+
+- JSON 包含 `schemaVersion`、`original`、`verificationRequested`、`verification`、`executed`。两个编译结果沿用[库的反馈格式](../../docs/feedback.md)。没有复查时 `verification` 为 `null`。输入等错误可返回 `schemaVersion` 与 `error`。输出可能含变量名及局部源码，分享前请检查。
+- 文件、标准输入、内置例子三选一。接受最多 64 KiB 的 UTF-8 单文件，不读项目依赖配置，不解释 CJPM 工作区。临时文件固定为 `input.cj`。每次 cjc 调用的等待上限为 45 秒，最多请求 8 条错误。文件需能作为单文件程序编译。
+- 各次编译分别保留退出状态。只针对首条错误且有完整诊断的情况尝试一处替换。产品代码没有执行编译产物的入口。编译成功不能证明输出、算法或边界条件正确。
+- 工具信任本机 SDK 和运行环境。临时目录、自行编写的规则与超时都不构成安全沙箱。不要用这个示例开设接收他人任意源码的网络服务。

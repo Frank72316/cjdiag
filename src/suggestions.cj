@@ -104,6 +104,11 @@ class EditPlanner {
         if (token.size > 36) { return None }
         if (!name.isEmpty()) {
             if (name != token || hasDeclaration(name) || context.hasSimilarBinding(i, name)) { return None }
+            if (target == "Bool" && ["True", "False", "TRUE", "FALSE"].contains(name)) {
+                let value = if (["True", "TRUE"].contains(name)) { "true" } else { "false" }
+                return edit("boolean_case", "布尔值要用小写", variable + " 需要 Bool。这里的 " + name +
+                    " 会被当成名字。如果要表示布尔值，请写 " + value + "。", i, i, value)
+            }
             let n = numberWord(name) ?? return None
             if (!fits(n, target)) { return None }
             let reason = name + " 在这里会被当作变量名，而 " + variable + " 需要 " + target +
@@ -128,6 +133,69 @@ class EditPlanner {
                 "如果要保留它的十进制数值，可以直接写 " + value + "。"
             }
         edit("integer_text", "整数写成了字符串", reason, i, i, value)
+    }
+
+    private func conversion(i: Int64, d: Diagnostic): ?EditSuggestion {
+        if (i < 5 || !["let", "var"].contains(t.word(i - 5)) || !t.isName(i - 4) ||
+            t.word(i - 3) != ":" || t.word(i - 1) != "=") { return None }
+        let target = t.word(i - 2)
+        let variable = t.word(i - 4)
+        if (variable.size > 96 || target.size > 16) { return None }
+        let last = if (t.word(i) == "-") { i + 1 } else { i }
+        if (last >= t.items.size || !endOfValue(last)) { return None }
+        let original = source[t.items[i].start..t.items[last].end]
+        if (original.size > 16) { return None }
+        let value = decimal(original)
+        let integer = if (let Some(n) <- value) { n.toString() == original } else { false }
+        let boolValue = ["true", "false"].contains(original)
+        if (target == "String" && ((integer && d.message == "cannot convert an integer literal to type 'Struct-String'") ||
+            (boolValue && d.message == "cannot convert a boolean literal to type 'Struct-String'"))) {
+            return edit("text_literal", "文本值缺少引号", variable + " 声明为 String。如果想原样显示 " +
+                original + "，用双引号把它括起来。", i, last, "\"" + original + "\"")
+        }
+        if (integer && ["Float32", "Float64"].contains(target) &&
+            d.message == "cannot convert an integer literal to type '" + target + "'") {
+            // Keep the conversion exact even on Float32.
+            let n = value ?? return None
+            if (n < -16777216 || n > 16777216) { return None }
+            return edit("float_literal", "浮点数缺少小数点", variable + " 需要 " + target + "。这里的 " +
+                original + " 写成了整数，加上 .0 可保留原数值。", i, last, original + ".0")
+        }
+        None
+    }
+
+    private func condition(i: Int64, d: Diagnostic): ?EditSuggestion {
+        if (!t.isName(i) || t.word(i).size > 96) { return None }
+        let conditional = t.word(i - 1) == "(" && ["if", "while"].contains(t.word(i - 2)) &&
+            t.items[i - 1].pair == i + 3
+        let typed = t.word(i - 1) == "=" && t.word(i - 2) == "Bool" && t.word(i - 3) == ":" &&
+            t.isName(i - 4) && ["let", "var"].contains(t.word(i - 5)) && endOfValue(i + 2)
+        if (d.hint == "expected 'Bool', found '() -> Bool'" && (conditional || typed) &&
+            t.word(i + 1) == "." && t.isName(i + 2)) {
+            let member = t.word(i + 2)
+            if (member.size > 80) { return None }
+            return edit("boolean_call", "这里需要调用函数", member + " 是一个无需参数、返回 Bool 的函数。" +
+                "只写名字得到的是函数本身，加上 () 才能得到判断结果。", i + 2, i + 2, member + "()")
+        }
+        if (conditional && d.hint == "expected 'Bool', found 'Unit'" && t.word(i + 1) == "=" &&
+            (t.isName(i + 2) || decimal(t.word(i + 2)).isSome())) {
+            return edit("compare_equal", "条件里写成了赋值", "单个 = 表示赋值，得不到条件所需的 Bool。" +
+                "如果想比较两边是否相等，请用 ==。", i + 1, i + 1, "==")
+        }
+        None
+    }
+
+    private func length(i: Int64, d: Diagnostic): ?EditSuggestion {
+        if (t.word(i) != "length" || t.word(i - 1) != "." || !t.isName(i - 2) ||
+            !d.message.startsWith("'length' is not a member of struct 'Array<") || !d.message.endsWith(">'") ||
+            hasDeclaration("Array")) { return None }
+        var last = i
+        if (t.word(i + 1) == "(") {
+            if (t.word(i + 2) != ")" || source[t.items[i].start..t.items[i + 2].end] != "length()") { return None }
+            last = i + 2
+        }
+        edit("array_length", "数组长度要读 size 属性", "编译器确认点号左边是 Array。若要取元素个数，" +
+            "请把 length 换成 size，后面不用加括号。", i, last, "size")
     }
 
     private func typo(i: Int64, name: String, clue: SourceClue): ?EditSuggestion {
@@ -187,6 +255,18 @@ class EditPlanner {
 
     func plan(i: Int64, d: Diagnostic, name: String, clues: Array<SourceClue>): ?EditSuggestion {
         if (!context.enabled || i < 0 || d.severity != "error") { return None }
+        if (d.code == "sema_cannot_convert_literal") { return conversion(i, d) }
+        if (d.code == "sema_not_member_of") { return length(i, d) }
+        if (d.code == "sema_cannot_assign_to_immutable" && clues.size == 1 && clues[0].kind == "immutable_binding") {
+            let keyword = context.immutableKeyword(i)
+            if (keyword < 0) { return None }
+            return edit("mutable_binding", "用 let 声明后又重新赋值了", t.word(i) +
+                " 在第 ${clues[0].start.line} 行用 let 声明，只能赋值一次。如果确实需要更新它，把声明处改为 var。" +
+                "如果要保留原值，请另外声明变量。", keyword, keyword, "var")
+        }
+        if (d.code == "sema_mismatched_types") {
+            if (let Some(change) <- condition(i, d)) { return change }
+        }
         if (d.code == "sema_mismatched_types" || !name.isEmpty()) {
             if (!name.isEmpty() && !clues.isEmpty()) {
                 if (clues.size == 1) { return typo(i, name, clues[0]) }

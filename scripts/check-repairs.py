@@ -46,6 +46,27 @@ case('array_slice', 'main() {\n    let scores = [52, 81, 94, 66]\n    let middle
 case('different_slice', 'main() { let x = [5, 8, 9, 0, 8]; println(x.slice(2..5)) }',
      'array_slice', '2..5', '2, 3', ['range_argument'])
 
+binding('boolean_capital', 'Bool', 'True', 'boolean_case', 'true', 'ok')
+binding('boolean_upper', 'Bool', 'FALSE', 'boolean_case', 'false', 'ready')
+binding('decimal_required', 'Float64', '32', 'float_literal', '32.0', 'weight')
+binding('negative_float', 'Float32', '-10', 'float_literal', '-10.0', 'temperature')
+binding('boolean_as_label', 'String', 'true', 'text_literal', '"true"', 'label')
+binding('number_as_label', 'String', '-3', 'text_literal', '"-3"', 'label')
+case('plain_assignment', 'main() {\n    let n: Int64 = 1\n    n = n + 3\n    println(n)\n}',
+     'mutable_binding', 'let', 'var', ['immutable_binding'])
+case('compound_assignment', 'main() { let total = 5; total += 1; println(total) }',
+     'mutable_binding', 'let', 'var', ['immutable_binding'])
+case('array_length', 'main() { let scores = [52, 98]; println(scores.length) }',
+     'array_length', 'length', 'size')
+case('array_length_call', 'main() { let scores = [52, 98]; println(scores.length()) }',
+     'array_length', 'length()', 'size')
+case('boolean_member', 'main() { let label = "abc"; if (label.isEmpty) { println(1) } }',
+     'boolean_call', 'isEmpty', 'isEmpty()')
+case('boolean_value', 'main() { let scores = [1, 2]; let empty: Bool = scores.isEmpty; println(empty) }',
+     'boolean_call', 'isEmpty', 'isEmpty()')
+case('compare', 'main() { var x = 2; if (x = 1) { println(x) } }',
+     'compare_equal', '=', '==')
+
 # Negative controls: useful explanations should not turn into arbitrary patches.
 binding('overflows', 'Int8', '"128"')
 binding('negative_unsigned', 'UInt8', '"-3"')
@@ -73,6 +94,19 @@ case('non_empty_call', 'main() { let a = [1,2]; println(a.size(1)) }')
 case('unknown_method', 'class Demo { public let size: Int64 = 3 }\nmain() { let d = Demo(); println(d.size()) }')
 case('hidden_in_string', 'main() { println("func subtotal(price: Int64) {}"); println(subtotl(1)) }')
 case('hidden_in_comment', 'main() { /* let total = 42 */ println(totla) }')
+
+
+binding('non_exact_float', 'Float32', '16777217')
+binding('non_integer', 'Int64', '3.75')
+binding('unknown_case', 'Bool', 'Maybe')
+binding('float_expression', 'Float64', '12 + 3')
+case('binding_inside_different_block', 'main() { let n = 2; if (n == 2) { n = 4 }; println(n) }')
+case('parameter_binding', 'func adjust(n: Int64): Int64 { n = n + 1; n }\nmain() { println(adjust(2)) }')
+case('not_array', 'main() { let label = "abc"; println(label.length) }')
+case('nonempty_call', 'main() { let a = [1, 2]; println(a.length(1)) }')
+case('length_comment', 'main() { let a = [1, 2]; println(a.length(/*keep*/)) }')
+case('assign_compound', 'main() { var a = 1; if (a = 1 + 2) { println(a) } }')
+case('unit_call', 'main() { if (println(1)) { println(0) } }')
 
 
 def command(args, cwd):
@@ -117,7 +151,12 @@ def inspect_one(inspector, folder, spec):
     assert output.returncode == 0, (output.stdout[:250], output.stderr[:250])
     result = json.loads(output.stdout)
     errors = [x for x in result['issues'] if x['severity'] == 'error']
-    assert len(errors) == 1, [(x['code'], x['line']) for x in errors]
+    if name == 'unit_call':
+        assert sorted(x['code'] for x in errors) == [
+            'sema_mismatched_types', 'sema_no_match_function_declaration_for_call']
+        assert all(x['suggestion'] is None for x in errors)
+    else:
+        assert len(errors) == 1, [(x['code'], x['line']) for x in errors]
     error = errors[0]
     if clues:
         assert tuple(x['kind'] for x in error['clues']) == clues, error['clues']
@@ -129,11 +168,13 @@ def inspect_one(inspector, folder, spec):
     else:
         assert edit and (edit['kind'], edit['before'], edit['after']) == (kind, before, after), edit
         revised = apply(source, edit)
-        assert revised == source.replace(before, after, 1), 'Unexpected edit'
+        # Repeated '=' tokens are distinguished by the expression under test.
+        expected = source.replace('(x = 1)', '(x == 1)') if name == 'compare' else source.replace(before, after, 1)
+        assert revised == expected, 'Unexpected edit'
         (folder / 'input.cj').write_bytes(revised.encode())
         second = command(compiler, folder)
         assert second.returncode == 0, second.stderr[:260]
-    return dict(case=name, code=error['code'], proposal=kind, before=before if kind else None,
+    return dict(case=name, code=error['code'], codes=[x['code'] for x in errors], proposal=kind, before=before if kind else None,
                 after=after if kind else None, clues=[x['kind'] for x in error['clues']],
                 originalExit=initial.returncode, recompiledExit=0 if kind else None)
 
@@ -158,7 +199,7 @@ def main():
         if failures:
             raise SystemExit('Failed ' + str(len(failures)) + ' of ' + str(len(CASES)) + ': ' + ', '.join(failures))
         counts = Counter(r['proposal'] or 'withheld' for r in rows)
-        print('PASS', len(rows), 'real cjc errors.', len(rows) - counts['withheld'],
+        print('PASS', len(rows), 'programs with real cjc errors.', len(rows) - counts['withheld'],
               'expected one-span edits recompiled,', counts['withheld'], 'negative controls withheld.')
         print(dict(counts))
         if args.report:

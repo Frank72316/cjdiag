@@ -46,8 +46,10 @@ class SourceClues {
         for (d in result.diagnostics) {
             if (d.file != file || d.severity != "error") { continue }
             if (d.code == "sema_undeclared_identifier") { names = true }
-            if (d.code == "sema_wrong_number_of_arguments" || d.code == "sema_mismatched_types" ||
-                d.code == "sema_no_match_operator_function_call") { scan = true }
+            if (d.code == "sema_undeclared_type_name" || d.code == "sema_wrong_number_of_arguments" ||
+                d.code == "sema_mismatched_types" ||
+                d.code == "sema_no_match_operator_function_call" || d.code == "sema_cannot_assign_to_immutable" ||
+                d.code == "sema_not_member_of" || d.code == "sema_cannot_convert_literal") { scan = true }
         }
         let bounded = source.size <= 65536 && result.diagnostics.size <= 64
         let required = names || (scan && bounded)
@@ -221,6 +223,30 @@ class SourceClues {
         tokens.isName(at) || (word.size > 0 && word[0] >= 48 && word[0] <= 57)
     }
 
+    // Match an ordinary assignment statement to a unique, same-block local.
+    // A property, parameter, capture, pattern, or shadowed name is not a grant
+    // to change the mutability of some other declaration.
+    func immutableKeyword(at: Int64): Int64 {
+        if (!tokens.isName(at) || at == 0 || tokens.items[at].block < 0 ||
+            tokens.word(at - 1) == "." || tokens.word(at).size > 96) { return -1 }
+        let line = tokens.items[at].line
+        if (tokens.items[at - 1].line == line && !["{", ";"].contains(tokens.word(at - 1))) { return -1 }
+        let op = tokens.word(at + 1)
+        let simple = op == "=" && tokens.word(at + 2) != "="
+        let compound = ["+", "-", "*", "/", "%"].contains(op) && tokens.word(at + 2) == "="
+        if (!simple && !compound) { return -1 }
+        var candidate: Int64 = -1
+        for (i in bindings) {
+            if (tokens.word(i) != tokens.word(at)) { continue }
+            if (candidate >= 0 || i >= at || tokens.items[i].block != tokens.items[at].block ||
+                tokens.word(i - 1) != "let") { return -1 }
+            let typed = tokens.word(i + 1) == ":" && tokens.isName(i + 2) && tokens.word(i + 3) == "="
+            if (tokens.word(i + 1) != "=" && !typed) { return -1 }
+            candidate = i - 1
+        }
+        candidate
+    }
+
     private func typeClue(at: Int64, d: Diagnostic): Array<SourceClue> {
         if (!["expected 'Int64', found 'Struct-String'", "expected 'Int64', found 'String'"].contains(d.hint) ||
             !tokens.word(at).startsWith("\"") || tokens.word(at - 1) != "=" || tokens.word(at - 2) != "Int64" ||
@@ -233,8 +259,58 @@ class SourceClues {
             name + " 声明为 Int64。双引号里是文本，去掉引号后还需确认内容是有效的整数表达式。")
     }
 
+    // If there is no unique edit, still tell a reader which use to inspect.
+    // These alternatives must never be passed to applyTo as a guessed fix.
+    func adviceAt(at: Int64, d: Diagnostic, identifier: String, facts: Array<SourceClue>): Guidance {
+        let base = guidance(d)
+        let fallback = if (!identifier.isEmpty() && identifier.size <= 192) {
+            Guidance(base.title, "在报错位置找不到名为 " + identifier + " 的声明。", base.action, base.example, base.matched)
+        } else { base }
+        if (!enabled || !tokens.isName(at) || !facts.isEmpty() || d.severity != "error" ||
+            tokens.word(at - 1) == "." || tokens.word(at).size > 96) { return fallback }
+        let name = tokens.word(at)
+        let undeclaredType = d.code == "sema_undeclared_type_name" && d.message == "undeclared type name '" + name + "'"
+        if (identifier != name && !undeclaredType) { return fallback }
+        let next = tokens.word(at + 1)
+        if (["HashMap", "HashSet", "ArrayList"].contains(name) && (undeclaredType || next == "<" || next == "(")) {
+            return Guidance("检查集合类型的导入", "当前作用域缺少 " + name + "。仓颉标准库在 std.collection 中提供这个名称。",
+                "如果要用标准集合，在文件顶部的 package 声明之后、函数之前加入 import std.collection." + name +
+                "。没有 package 声明时可以放在首行。", "", true)
+        }
+        if (identifier.isEmpty()) { return fallback }
+        if (next == "(") {
+            if (["printLn", "Println", "PrintLn", "PRINTLN"].contains(name)) {
+                return Guidance("核对输出函数的大小写", "编译器把 " + name + " 识别为一个未声明的函数名。",
+                    "如果想输出一行，请把函数名写成全小写的 println，保留原括号和参数。", "", true)
+            }
+            return Guidance("核对要调用的函数", "这里调用了 " + name + "，当前作用域里没有这个名字。",
+                "在本文件查找 func " + name + "。如果函数来自别的包，核对 import 和函数的访问权限。", "", true)
+        }
+        if (["print", "println"].contains(tokens.word(at - 2)) && tokens.word(at - 1) == "(" && next == ")") {
+            let output = tokens.word(at - 2)
+            return Guidance("要输出文字，还是变量的值？", output + " 正在读取变量 " + name + "，但这一行看不到它的声明。",
+                "想原样输出文字就写 " + output + "(\"" + name + "\")。想输出变量的值，请先在能访问的位置声明 " +
+                name + "，再调用 " + output + "。", "", true)
+        }
+        if (tokens.word(at - 1) == "=" && tokens.word(at - 3) == ":" && tokens.isName(at - 4) &&
+            tokens.isName(at - 2) && tokens.word(at - 4).size <= 96 && tokens.word(at - 2).size <= 32 &&
+            ["let", "var"].contains(tokens.word(at - 5))) {
+            return Guidance("等号右边的名字还没有声明", tokens.word(at - 4) + " 需要 " + tokens.word(at - 2) +
+                " 类型的值，这里却读不到 " + name + "。",
+                "若要引用变量，请在这行之前声明 " + name + " 并给它赋值。若要直接填值，请按题意换成对应类型的值。", "", true)
+        }
+        fallback
+    }
+
     func find(at: Int64, d: Diagnostic, name: String): Array<SourceClue> {
         if (!enabled || at < 0 || d.severity != "error") { return [] }
+        if (d.code == "sema_cannot_assign_to_immutable" && d.message == "cannot assign to immutable value") {
+            let keyword = immutableKeyword(at)
+            if (keyword >= 0) {
+                return mark(keyword, 1, "immutable_binding", "let", tokens.word(at) +
+                    " 在这里用 let 声明。请核对是否确实要给同一个变量重新赋值。")
+            }
+        }
         if (d.code == "sema_mismatched_types") { return typeClue(at, d) }
         if (d.code == "sema_wrong_number_of_arguments") { return argumentClues(at, d) }
         if (name.isEmpty() || name.size > 192 || tokens.word(at - 1) == ".") { return [] }

@@ -3,7 +3,7 @@ package cjdiag
 import std.collection.*
 
 /** Version of the library creating a report, independent of the project's SDK. */
-public func cjdiagVersion(): String { "0.6.0" }
+public func cjdiagVersion(): String { "0.7.0" }
 
 private func countLiteral(text: String): Bool {
     if (text.isEmpty() || text.size > 8) { return false }
@@ -34,7 +34,6 @@ func diagnosticReason(issue: Issue): String {
             if (want != got) { return "这里需要 " + want + "，实际得到的是 " + got + "。" }
         }
     }
-    if (!issue.identifier.isEmpty()) { return "在报错位置找不到名为 " + issue.identifier + " 的声明。" }
     if (!issue.advice.matched) {
         return if (d.message.isEmpty()) { issue.advice.reason } else { oneLine(d.message) }
     }
@@ -86,7 +85,8 @@ func analysisText(view: Analysis): String {
         lines.add(position + kind + "  " + oneLine(issue.title))
         if (let Some(edit) <- issue.suggestion) {
             lines.add(oneLine(edit.reason))
-            lines.add("建议修改  " + oneLine(edit.before) + " → " + oneLine(edit.after))
+            let location = if (edit.start.line == d.line) { "" } else { "第 ${edit.start.line} 行  " }
+            lines.add(location + "建议修改  " + oneLine(edit.before) + " → " + oneLine(edit.after))
             lines.add("请确认意图后修改副本，再编译并检查输出。")
             continue
         }
