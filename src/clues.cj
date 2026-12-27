@@ -1,6 +1,7 @@
 package cjdiag
 
 import std.collection.*
+import std.unicode.*
 
 /**
  * A fact or comparison point in the same source snapshot. Its half-open span
@@ -136,9 +137,32 @@ class SourceClues {
 
     func hasSimilarBinding(at: Int64, name: String): Bool {
         for (i in bindings) {
-            if (i < at && ancestor(tokens.items[i].block, at) && oneChange(name, tokens.word(i))) {
+            if (i < at && ancestor(tokens.items[i].block, at) && nearLocalName(name, tokens.word(i))) {
                 return true
             }
+        }
+        false
+    }
+
+    // A binding does not become a candidate while its own initializer is
+    // being read. Skip nested calls so a newline inside one is not a boundary.
+    private func initializedBefore(binding: Int64, at: Int64): Bool {
+        var j = binding + 1
+        if (tokens.word(j) == ":") { j += 2 }
+        if (tokens.word(j) != "=") { return false }
+        j++
+        while (j < at) {
+            if (tokens.word(j) == ";") { return true }
+            let close = tokens.items[j].pair
+            if (close >= at) { return false }
+            if (close > j) { j = close }
+            let next = j + 1
+            if (tokens.items[next].line > tokens.items[j].line && tokens.isName(next) &&
+                (tokens.isName(j) || [")", "]", "}"].contains(tokens.word(j)) ||
+                 tokens.word(j).startsWith("\"") || tokens.word(j).toRuneArray()[0].isNumber())) {
+                return true
+            }
+            j++
         }
         false
     }
@@ -152,11 +176,11 @@ class SourceClues {
         for (i in bindings) {
             if (i >= at || !ancestor(tokens.items[i].block, at)) { continue }
             if (tokens.word(i) == name) { return [] }
-            if (!oneChange(name, tokens.word(i))) { continue }
+            if (!nearLocalName(name, tokens.word(i))) { continue }
             if (candidate >= 0) { return [] }
             candidate = i
         }
-        if (candidate < 0) { return [] }
+        if (candidate < 0 || !initializedBefore(candidate, at)) { return [] }
         let other = tokens.word(candidate)
         mark(candidate, 1, "similar_local", other, "同一作用域附近声明了 " + other + "。请与 " + name + " 对照拼写。")
     }
@@ -266,6 +290,15 @@ class SourceClues {
             name + " 声明为 Int64。双引号里是文本，去掉引号后还需确认内容是有效的整数表达式。")
     }
 
+    private func valueFacts(at: Int64): Array<SourceClue> {
+        let site = expectedValue(tokens, at) ?? return []
+        let target = tokens.word(site.typeIndex)
+        if (!["Int8", "UInt8", "Int16", "UInt16", "Int32", "UInt32", "Int64", "UInt64", "Bool"].contains(target)) {
+            return []
+        }
+        mark(site.typeIndex, 1, site.kind, target, site.description + " 声明为 " + target + "，请按这个类型提供值。")
+    }
+
     // If there is no unique edit, still tell a reader which use to inspect.
     // These alternatives must never be passed to applyTo as a guessed fix.
     func adviceAt(at: Int64, d: Diagnostic, identifier: String, facts: Array<SourceClue>): Guidance {
@@ -273,6 +306,18 @@ class SourceClues {
         let fallback = if (!identifier.isEmpty() && identifier.size <= 192) {
             Guidance(base.title, "在报错位置找不到名为 " + identifier + " 的声明。", base.action, base.example, base.matched)
         } else { base }
+        if (facts.size == 1 && facts[0].kind == "similar_local") {
+            if (let Some(n) <- numberWord(identifier)) {
+                return Guidance("这里有两种可能的写法", identifier + " 没有声明，附近还有名字相近的 " +
+                    facts[0].name + "。", "如果想用这个变量，请核对拼写。如果想表示整数 " + n.toString() +
+                    "，可以直接写 " + n.toString() + "。请先确认原意。", "", true)
+            }
+        }
+        if (!identifier.isEmpty() && facts.size == 1 &&
+            ["parameter_type", "assignment_type", "return_type"].contains(facts[0].kind)) {
+            return Guidance("这里需要 " + facts[0].name + " 类型的值", "当前作用域读不到 " + identifier +
+                "。请先确认这是变量名还是直接要填的值。", facts[0].detail, "", true)
+        }
         if (!enabled || !tokens.isName(at) || !facts.isEmpty() || d.severity != "error" ||
             tokens.word(at - 1) == "." || tokens.word(at).size > 96) { return fallback }
         let name = tokens.word(at)
@@ -295,6 +340,11 @@ class SourceClues {
         }
         if (["print", "println"].contains(tokens.word(at - 2)) && tokens.word(at - 1) == "(" && next == ")") {
             let output = tokens.word(at - 2)
+            if (let Some(n) <- numberWord(name)) {
+                return Guidance("要输出数字、文字，还是变量？", output + " 会尝试读取叫 " + name + " 的变量，但这里看不到它。",
+                    "要输出数字 " + n.toString() + "，写 " + output + "(" + n.toString() + ")。要原样输出 " +
+                    name + "，写 " + output + "(\"" + name + "\")。如果它是变量，请先声明并赋值。", "", true)
+            }
             return Guidance("要输出文字，还是变量的值？", output + " 正在读取变量 " + name + "，但这一行看不到它的声明。",
                 "想原样输出文字就写 " + output + "(\"" + name + "\")。想输出变量的值，请先在能访问的位置声明 " +
                 name + "，再调用 " + output + "。", "", true)
@@ -305,6 +355,14 @@ class SourceClues {
             return Guidance("等号右边的名字还没有声明", tokens.word(at - 4) + " 需要 " + tokens.word(at - 2) +
                 " 类型的值，这里却读不到 " + name + "。",
                 "若要引用变量，请在这行之前声明 " + name + " 并给它赋值。若要直接填值，请按题意换成对应类型的值。", "", true)
+        }
+        if (tokens.word(at - 1) == "=" && tokens.isName(at - 2) &&
+            ["let", "var"].contains(tokens.word(at - 3)) && endsSimpleValue(tokens, at)) {
+            if (let Some(n) <- numberWord(name)) {
+                return Guidance("这里没有写明变量类型", name + " 会被当作其他变量的名字，编译器没有找到它。",
+                    "如果要存整数 " + n.toString() + "，请写 " + n.toString() + "。要存文字请写 \"" + name +
+                    "\"。要引用变量，请先声明 " + name + " 并赋值。", "", true)
+            }
         }
         fallback
     }
@@ -318,12 +376,18 @@ class SourceClues {
                     " 在这里用 let 声明。请核对是否确实要给同一个变量重新赋值。")
             }
         }
-        if (d.code == "sema_mismatched_types") { return typeClue(at, d) }
+        if (d.code == "sema_mismatched_types") {
+            let typed = typeClue(at, d)
+            if (!typed.isEmpty() || !tokens.word(at).startsWith("\"")) { return typed }
+            return valueFacts(at)
+        }
         if (d.code == "sema_wrong_number_of_arguments") { return argumentClues(at, d) }
         if (name.isEmpty() || name.size > 192 || tokens.word(at - 1) == ".") { return [] }
         let bindingsFound = nearbyBindings(at, name)
         if (!bindingsFound.isEmpty()) { return bindingsFound }
         if (tokens.word(at + 1) == "(") { return functionClue(at, true, d) }
-        similarLocal(at, name)
+        let similar = similarLocal(at, name)
+        if (!similar.isEmpty()) { return similar }
+        valueFacts(at)
     }
 }

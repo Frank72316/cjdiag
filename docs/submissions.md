@@ -47,3 +47,9 @@
 上一轮库提交 `2b7b2b959f2a2f871c3d571db7acfb599ec0f14d` 在北京时间 22:25:12 提交。[库检查](https://github.com/Frank72316/cjdiag/actions/runs/52122487432)于 22:25:29 创建并通过。Doctor `4810aa7ea46795b5d1ac5fa52216fac6341e18cb` 于 22:38:13 提交，[接入检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52124080905)和[工作台检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52124080918)均通过。22:38:42 已核对 GitCode 和 GitHub 的两个 main、库标签 v0.7.0 对应的提交及共同进度。未记录精确上传完成时间。
 
 本次增加带版本的编辑器消费者、关联诊断、受限插入和多点修改计划。Windows 检查覆盖空工程、7 个独立消费者和 92 个开发回归程序，范围见[共同进度](cjdiag-progress.md)。
+
+## 2026-12-27 · 单文件接口与跨行类型依据
+
+上轮 `512b8edc6adf11c727ba665c17c63a8c28889fdc` 于北京时间 22:52:20 提交，[库检查](https://github.com/Frank72316/cjdiag/actions/runs/52125796589)于 22:52:38 创建并通过。两平台 v0.8.0 标签均指向该提交。Doctor `eb96c236670687cbe9453910c2bac46d03775eee` 于 22:58:14 提交，[工作台检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52126486906)和[接入检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52126486879)均通过。后续自带程序入口 `dffa3e4a3c52f2cda948a835ea3a9c38f731140c` 于 23:08:36 提交，[工作台检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52127797787)于 23:08:54 创建并通过。23:08:57 已核对四个 main、库标签及共同进度。未留存精确上传完成时间。
+
+本次把可信单文件检查抽为可复用的可选子包，扩展标识符、类型证据和歧义处理。Windows 检查覆盖空工程、8 个示例和 140 个真实编译报错回归程序。详见[共同进度](cjdiag-progress.md)。

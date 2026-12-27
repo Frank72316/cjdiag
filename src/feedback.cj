@@ -3,7 +3,7 @@ package cjdiag
 import std.collection.*
 
 /** Version of the library creating a report, independent of the project's SDK. */
-public func cjdiagVersion(): String { "0.8.0" }
+public func cjdiagVersion(): String { "0.9.0" }
 
 private func countLiteral(text: String): Bool {
     if (text.isEmpty() || text.size > 8) { return false }

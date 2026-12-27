@@ -6,7 +6,7 @@
 
 **只想检查自己的程序？** 有 SDK 1.0.5 和 Python 3.9+ 时，在本仓库根目录运行 `python3 scripts/build-cli.py --out ../cjdiag-bin`，Windows 可将 `python3` 换成 `py -3`。然后执行 `../cjdiag-bin/cjdiag --verify main.cj`，把文件名换成你的源码路径。改用 `--verify-all` 可以把多处建议放在同一份临时副本里复查。也可用 `--demo` 替换文件路径。工具只编译临时副本。[命令行用法和限制](examples/cli/README.md)
 
-**要接入自己的编辑器或课程工具？** 按下面三步导入静态库。库本身只处理已有的编译结果。
+**要在自己的仓颉工程里查错？** 下面用 `cjdiag.compiler` 直接检查一段源码。已经有编译器 JSON 时，只需 `import cjdiag.*` 做[纯解析](docs/quickstart.md)，这条路径不会启动编译器。
 
 ## 第一次用，从空项目开始
 
@@ -15,47 +15,46 @@
 **第一步，添加一行依赖。** 打开 `cjpm.toml`，找到已有的 `[dependencies]`，把下面一行放在它下方。仅当文件里没有这个区段时才新增区段标题。
 
 ```toml
-cjdiag = { git = "https://gitcode.com/A72316/cjdiag.git", tag = "v0.8.0" }
+cjdiag = { git = "https://gitcode.com/A72316/cjdiag.git", tag = "v0.9.0" }
 ```
 
 首次使用 Git 地址需要联网。完全离线时，解压本仓库到项目的同级目录 `cjdiag`，将上面那一行换成 `cjdiag = { path = "../cjdiag" }`。
 
-**第二步，试一条类型错误。** 在新建项目的 `src/main.cj` 里保留开头的 `package firstlook`，把其余内容替换为下面的代码。示例的源码和诊断都在字符串里，无需另建文件。
+**第二步，传入一段你信任的源码。** 保留新工程 `src/main.cj` 里的 `package firstlook`，其余内容换成下面这段。这个例子会调用本机仓颉编译器。只分析单文件，不执行被检查的程序。
 
 ```cangjie
-import cjdiag.*
+import cjdiag.compiler.*
 
 main() {
-    let source = #"main() { let n: Int64 = "three"; println(n) }"#
-    // 这是精简过的 cjc 1.0.5 诊断。下面的 1 是这次编译的退出码。
-    let raw = #"{"Diags":[{
-        "DiagKind":"sema_mismatched_types", "Severity":"error",
-        "Message":"mismatched types",
-        "Location":{"File":"input.cj","Line":1,"Column":25},
-        "MainHint":{"Content":"expected 'Int64', found 'Struct-String'"}
-    }],"Num":{"Errors":1}}"#
-    let view = diagnose(source, "input.cj", raw, 1)
-    println("cjdiag 已就绪。以下是样例 input.cj 的诊断。")
-    println(view.toText())
+    let code = "main() { let count: Int64 = three; println(count) }"
+    let report = checkSource(code, verify: true)
+    println(report.original.toText())
+    if (let Some(next) <- report.verified) {
+        println("建议副本  " + report.proposedSource.getOrThrow())
+        println("复编结果  " + next.result.status)
+    }
 }
 ```
 
-**第三步，执行 `cjpm run`。** 看到下面的第一行，说明库已能调用。后面几行讲的是示例源码中的类型错误。
+**第三步，执行 `cjpm run`。** 下面前五行说明原程序的错误，最后两行给出工具检查过的副本和复编状态。
 
 ```text
-cjdiag 已就绪。以下是样例 input.cj 的诊断。
 编译未通过。
-第 1 行  错误  整数写成了字符串
-n 需要 Int64 整数。引号里的内容是 String（字符串）。仅去掉引号会把 three 当作名字。如果要表示数字 3，请直接写数字。
-建议修改  "three" → 3
+第 1 行  错误  把数字写成了未声明的名字
+three 在这里会被当作变量名，而 count 需要 Int64 整数。如果你想表示数字 3，可以直接写 3。
+建议修改  three → 3
 请确认意图后修改副本，再编译并检查输出。
+建议副本  main() { let count: Int64 = 3; println(count) }
+复编结果  compile_passed
 ```
 
-如果你把 `"three"` 的引号删掉，编译器会把 `three` 视作变量。这个库还会核对整数声明，并提示可改成 `3`。[查看可确认的修改、放弃条件和 92 例回归检查](docs/clues.md)。
+`checkSource(code)` 默认只编译原文。加 `verify: true` 时，最多额外编译一份建议副本。仍有错误、没找到唯一改法或编译器本身出错时，请[区分这些状态](docs/compiler.md)。不改写原文件，不会把编译通过视为输出正确。
 
-## 换成自己的程序
+如果你把 `"three"` 的引号删掉，编译器会把 `three` 视作变量。这个库还会核对整数声明，并提示可改成 `3`。[查看可确认的修改、放弃条件和 140 例回归检查](docs/clues.md)。
 
-传入编译时的原始源码、与 `Location.File` 完全相同的文件名、`cjc --diagnostic-format=json` 的标准错误文本和实际退出码。库只读这些输入，既不启动编译器，也不执行被诊断的代码。[如何采集这四个输入](docs/quickstart.md)
+## 已有编译器输出时
+
+在纯解析模式下，使用 `let view = diagnose(source, "input.cj", raw, exitCode)`。传入编译时的原始源码、与 `Location.File` 完全相同的文件名、`cjc --diagnostic-format=json` 的标准错误文本和实际退出码。库只读这些输入，既不启动编译器，也不执行被诊断的代码。[如何采集这四个输入](docs/quickstart.md)
 
 | 需要的结果 | 调用 |
 | --- | --- |
@@ -70,7 +69,7 @@ n 需要 Int64 整数。引号里的内容是 String（字符串）。仅去掉�
 | 对象类型、命中理由和候选声明 | `view.signatures.evidence` |
 | 整次编译的状态和原始主诊断字段 | `view.result` |
 
-## 项目里的七个独立示例
+## 项目里的八个独立示例
 
 从仓库根目录进入下列任一目录后运行 `cjpm run`。Windows 目录含中文时可以在根目录运行 `./scripts/check.ps1`，脚本会在临时目录构建和检查全部示例。
 
@@ -78,7 +77,8 @@ n 需要 Int64 整数。引号里的内容是 String（字符串）。仅去掉�
 | --- | --- |
 | [cli](examples/cli) | 检查自己的单个 `.cj` 文件，可选重新编译建议副本，支持管道和 JSON |
 | [editor](examples/editor) | 输出带文档版本的快速修复，文档改动后停用旧建议 |
-| [firstlook](examples/firstlook) | 上面的示例，无需其他文件 |
+| [singlefile](examples/singlefile) | 上面的示例，直接检查源码并复编建议 |
+| [firstlook](examples/firstlook) | 传入已有 JSON，单独解释 `"three"` 引发的类型错误 |
 | [quickstart](examples/quickstart) | 加载随包的真实诊断，区分数组和列表的同名 `slice` 方法 |
 | [inspect](examples/inspect) | 解析用户提供的编译器 JSON，显示源文件行列 |
 | [lookup](examples/lookup) | 接入自定义签名目录，对比开关对象类型约束后的排序 |

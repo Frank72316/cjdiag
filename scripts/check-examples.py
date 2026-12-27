@@ -51,6 +51,12 @@ def fresh_consumer(base, dependency):
     actual = compiled(project).strip()
     require(actual == fenced(readme, 'text'), 'README program output differs:\n' + actual)
     print('PASS  new cjpm project using the README only')
+    adapter_doc = (ROOT / 'docs/compiler.md').read_text(encoding='utf-8')
+    main.write_text(package + '\n\n' + fenced(adapter_doc, 'cangjie') + '\n', encoding='utf-8')
+    result = compiled(project)
+    require('three → 3' in result and 'square(3)' in result and '第 1 个参数 n' in result and
+            '编译通过' in result, 'Compiler adapter guide differs:\n' + result)
+    print('PASS  compiler guide with the same consumer dependency')
 
 
 readme = (ROOT / 'README.md').read_text(encoding='utf-8')
@@ -79,8 +85,13 @@ with tempfile.TemporaryDirectory(prefix='cjdiag-consumer-') as folder:
             if item.name == 'cli':
                 cli = install_binary(item / PROGRAM, base / '诊断 工具', item / 'cjdiag.exe.manifest')
                 check_cli(cli, base, version)
+            elif item.name == 'singlefile':
+                require(output.strip() == fenced(readme, 'text'), 'Unexpected compiled sample output')
+                require((item / 'src/main.cj').read_text(encoding='utf-8').strip() ==
+                        'package singlefile\n\n' + fenced(readme, 'cangjie'), 'README is out of sync')
             elif item.name == 'firstlook':
-                require(output.strip() == fenced(readme, 'text'), 'Unexpected firstlook output')
+                require('cjdiag 已就绪' in output and 'Int64' in output and 'String' in output and
+                        '"three" → 3' in output, 'Unexpected firstlook output')
             elif item.name == 'editor':
                 actions, stale = map(json.loads, output.splitlines())
                 require(len(actions) == 1 and stale == [], 'Stale or duplicate action')

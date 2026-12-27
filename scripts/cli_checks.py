@@ -94,4 +94,11 @@ def check_cli(program, folder, version):
                   ['--stdin', source], ['missing.cj'], ['config.txt']]:
         invoke('--json', *extra, rc=2)
     invoke('--json', '--demo', rc=2, environment={**os.environ, 'CANGJIE_HOME': str(folder / 'absent')})
+    # Use the known CLI's --version output instead of installing a second SDK.
+    # It cannot satisfy the compiler version contract.
+    other = folder / 'other-sdk'
+    (other / 'bin').mkdir(parents=True)
+    shutil.copy2(program, other / 'bin' / ('cjc.exe' if os.name == 'nt' else 'cjc'))
+    invoke('--json', '--demo', rc=2, environment={**os.environ, 'CANGJIE_HOME': str(other)})
+    invoke('--json', '--demo', rc=2, environment={k: v for k, v in os.environ.items() if k != 'CANGJIE_HOME'})
     print('PASS  CLI: Unicode paths, unchanged sources, demo, pipe, second error, no guess, merge, duplicates, conflicts, invalid inputs')

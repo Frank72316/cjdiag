@@ -111,6 +111,8 @@ case('unit_call', 'main() { if (println(1)) { println(0) } }')
 
 EXPECTED = {}
 MULTIPLE = {
+    'assign_quoted': ['sema_mismatched_types', 'sema_type_incompatible'],
+    'assign_narrow': ['sema_mismatched_types', 'sema_type_incompatible'],
     'unit_call': ['sema_mismatched_types', 'sema_no_match_function_declaration_for_call'],
     'keyword_escape': ['parse_expected_one_of_identifier_or_pattern', 'parse_expected_right_delimiter'],
     'keyword_reused': ['parse_expected_one_of_identifier_or_pattern', 'parse_expected_right_delimiter'],
@@ -164,6 +166,71 @@ case('complex_condition', 'main(){ let x=2; if x > 1 { println(x) } }')
 case('complex_named_arg', 'func price(total!: Int64): Int64 { total - 1 }\nmain(){ println(price(1 + 3)) }')
 case('redefined_variable', 'main(){let n = 1; let n = 2; println(n)}', clues=['previous_definition'])
 case('import_elsewhere', 'import std.collection.HashSet\nmain() { let a = ArrayList<Int64>(); println(a.size) }')
+
+
+# Same token, different expected value contracts. Check the type clue as
+# well as the exact replacement, including a second argument on another line.
+exact('assign_again', 'main(){var result: Int64 = 0; result = «three»; println(result)}',
+      'number_word', '3', ['assignment_type'])
+exact('assign_quoted', 'main(){\n    var 张数: Int16 = 0\n    张数 = «"七"»\n    println(张数)\n}',
+      'integer_text', '7', ['assignment_type'])
+exact('assign_bool', 'main(){var ok: Bool = false; ok = «True»; println(ok)}',
+      'boolean_case', 'true', ['assignment_type'])
+exact('return_word', 'func answer(): Int64 {return «three»}\nmain(){println(answer())}',
+      'number_word', '3', ['return_type'])
+exact('return_string', 'func whole(): UInt8 {«"35"»}\nmain(){println(whole())}',
+      'integer_text', '35', ['return_type'])
+exact('return_bool', 'func done(): Bool {return «"true"»}\nmain(){println(done())}',
+      'boolean_text', 'true', ['return_type'])
+exact('argument_word', 'func square(n: Int64): Int64 {n * n}\nmain(){println(square(«three»))}',
+      'number_word', '3', ['parameter_type'])
+exact('argument_text', 'func twice(n: Int16): Int16 {n + n}\nmain(){println(twice(«"5"»))}',
+      'integer_text', '5', ['parameter_type'])
+exact('argument_second', 'func show(name: String, ready: Bool): Unit {println(name);println(ready)}\n'
+      'main(){show("🐰", «False»)}', 'boolean_case', 'false', ['parameter_type'])
+exact('argument_nested', 'func plus(a:Int64,b:Int64):Int64 {a+b}\nmain(){println(plus(plus(1,2),«四»))}',
+      'number_word', '4', ['parameter_type'])
+exact('small_case', 'main(){let n = 3; println(«N»)}', 'similar_local', 'n', ['similar_local'])
+exact('ascii_caps', 'main(){let total = 3; println(«TOTAL»)}', 'similar_local', 'total', ['similar_local'])
+exact('typography_bool', 'main(){let ready: «bool» = true;println(ready)}', 'builtin_type', 'Bool')
+exact('spelling_boolean', 'main(){let ready: «Boolean» = false;println(ready)}', 'builtin_type', 'Bool')
+exact('typography_string', 'main(){let 名字: «string» = "仓颉";println(名字)}', 'builtin_type', 'String')
+exact('typography_int', 'main(){let n: «int64» = 30;println(n)}', 'builtin_type', 'Int64')
+exact('typography_uint', 'main(){let n: «Uint16» = 65535;println(n)}', 'builtin_type', 'UInt16')
+exact('print_case', 'main(){let count = 3; «Println»(count)}', 'output_name', 'println')
+exact('print_swap', 'main(){«prinltn»(1)}', 'output_name', 'println')
+exact('print_plain', 'main(){«PRINT»("hi")}', 'output_name', 'print')
+
+case('print_or_variable', 'main(){println(three)}')
+case('implicit_type', 'main(){let total = three; println(total)}')
+case('assign_compound_value', 'main(){var n:Int64=0;n = three + 1;println(n)}')
+case('assign_inferred_type', 'main(){var n=0;n = three;println(n)}')
+case('assign_outside_block', 'main(){var n:Int64=0;if(true){n = three};println(n)}')
+case('assign_narrow', 'main(){var n:UInt8=0;n = "-2";println(n)}', clues=['assignment_type'])
+case('return_compound', 'func step():Int64 {return three + 1}\nmain(){println(step())}')
+case('return_outside_body', 'func step():Int64 {if(true){return three};return 4}\nmain(){println(step())}')
+case('return_inferred', 'func step() {return three}\nmain(){println(step())}')
+case('argument_overloaded', 'func show(n: Int64):Unit{println(n)}\nfunc show(s:String):Unit{println(s)}\nmain(){show(three)}')
+case('argument_compound', 'func square(n:Int64):Int64 {n*n}\nmain(){println(square(three+3))}')
+case('argument_too_large', 'func square(n:Int8):Int8 {n*n}\nmain(){println(square("128"))}', clues=['parameter_type'])
+case('argument_bool_and_number', 'func done(x:Bool):Bool{x}\nmain(){println(done(three))}', clues=['parameter_type'])
+case('small_unrelated', 'main(){let a=5; println(a);println(b)}')
+case('spelling_conflict', 'main(){let team=1;let Team=2;println(team+Team);println(TEAM)}')
+case('type_literal_conflict', 'main(){let n:int64="4";println(n)}')
+case('type_capacity', 'main(){let n:uint8=256;println(n)}')
+case('print_ambiguous', 'main(){printl(3)}')
+case('print_wrong_arity', 'main(){Println(2, 3)}')
+case('print_in_expression', 'main(){let x = Println(1);println(x)}')
+
+
+exact('newline_case', 'main(){let count=2\nlet x=«COUNT»\nprintln(x)}', 'similar_local', 'count', ['similar_local'])
+exact('newline_spelling', 'main(){let total=1\nprintln(«totla»)}', 'similar_local', 'total', ['similar_local'])
+case('self_init', 'main(){let tree:Int64=three;println(tree)}')
+case('self_inferred', 'main(){let tree=three;println(tree)}')
+case('self_nested', 'main(){let total = Int64(totla);println(total)}')
+case('self_assignment', 'main(){var n=2;n=N;println(n)}')
+case('word_or_local', 'main(){let tree=2;println(tree);let n:Int64=three;println(n)}', clues=['similar_local'])
+case('print_or_local', 'main(){let tree=1;println(tree);println(three)}', clues=['similar_local'])
 
 
 def command(args, cwd):

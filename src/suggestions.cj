@@ -36,7 +36,7 @@ private func decimal(text: String): ?Int64 {
     if (negative) { -value } else { value }
 }
 
-private func numberWord(text: String): ?Int64 {
+func numberWord(text: String): ?Int64 {
     let english = ["zero", "one", "two", "three", "four", "five", "six", "seven",
         "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen",
         "sixteen", "seventeen", "eighteen", "nineteen", "twenty"]
@@ -86,12 +86,7 @@ class EditPlanner {
         EditSuggestion(kind, title, reason, before, after, start, end, source)
     }
 
-    private func endOfValue(i: Int64): Bool {
-        let next = t.word(i + 1)
-        if (next.isEmpty() || next == ";" || next == "}") { return true }
-        t.items[i + 1].line > t.items[i].line && t.isName(i + 1) &&
-            (["let", "var", "return", "if", "for", "while"].contains(next) || t.word(i + 2) == "(")
-    }
+    private func endOfValue(i: Int64): Bool { endsSimpleValue(t, i) }
 
     private func hasDeclaration(name: String): Bool {
         for (k in 0..t.items.size) {
@@ -102,11 +97,22 @@ class EditPlanner {
         false
     }
 
-    private func literal(i: Int64, d: Diagnostic, name: String): ?EditSuggestion {
-        if (i < 5 || !["let", "var"].contains(t.word(i - 5)) || !t.isName(i - 4) ||
-            t.word(i - 3) != ":" || t.word(i - 1) != "=" || !endOfValue(i)) { return None }
-        let target = t.word(i - 2)
-        let variable = t.word(i - 4)
+    private func literal(i: Int64, d: Diagnostic, name: String, clues: Array<SourceClue>): ?EditSuggestion {
+        var target = ""
+        var variable = ""
+        if (i >= 5 && ["let", "var"].contains(t.word(i - 5)) && t.isName(i - 4) &&
+            t.word(i - 3) == ":" && t.word(i - 1) == "=" && endOfValue(i)) {
+            target = t.word(i - 2)
+            variable = t.word(i - 4)
+        } else {
+            if (clues.size != 1 || !["assignment_type", "return_type", "parameter_type"].contains(clues[0].kind)) {
+                return None
+            }
+            let site = expectedValue(t, i) ?? return None
+            if (t.items[site.typeIndex].start != clues[0].start.byteOffset || site.kind != clues[0].kind) { return None }
+            target = clues[0].name
+            variable = "第 " + clues[0].start.line.toString() + " 行声明的" + site.description
+        }
         if (variable.size > 96 || target.size > 16) { return None }
         let token = t.word(i)
         if (token.size > 36) { return None }
@@ -241,6 +247,54 @@ class EditPlanner {
             i, i, "(" + expr + ")")
     }
 
+    private func standardOutput(i: Int64, name: String): ?EditSuggestion {
+        if (name.size > 9 || i < 1 || t.items[i].block < 0 || t.word(i + 1) != "(" ||
+            t.items[i + 1].pair != i + 3 || t.word(i - 1) == "." ||
+            (!["{", ";"].contains(t.word(i - 1)) && t.items[i - 1].line >= t.items[i].line)) { return None }
+        let value = t.word(i + 2)
+        if (!t.isName(i + 2) && decimal(value).isNone() && !value.startsWith("\"")) { return None }
+        let lower = name.toAsciiLower()
+        let line = lower == "println" || (oneChange(lower, "println") && !oneChange(lower, "print"))
+        if (lower != "print" && !line) { return None }
+        let wanted = if (line) { "println" } else { "print" }
+        if (name == wanted || hasDeclaration(name) || hasDeclaration(wanted) || context.hasSimilarBinding(i, name)) {
+            return None
+        }
+        for (k in 0..t.items.size) {
+            if (t.word(k - 1) == "func" && oneChange(name, t.word(k))) { return None }
+        }
+        let effect = if (line) { "输出一行" } else { "输出内容并保留当前行" }
+        edit("output_name", "核对输出函数的拼写", name + " 在当前作用域没有声明。如果想" + effect +
+            "，可以用仓颉的 " + wanted + "，保留原来的参数。", i, i, wanted)
+    }
+
+    private func builtinType(i: Int64, d: Diagnostic): ?EditSuggestion {
+        let name = t.word(i)
+        if (i < 3 || name.size > 16 || !t.isName(i) || t.word(i - 1) != ":" || !t.isName(i - 2) ||
+            !["let", "var"].contains(t.word(i - 3)) || t.word(i + 1) != "=" ||
+            d.message != "undeclared type name '" + name + "'" || hasDeclaration(name)) { return None }
+        let value = t.word(i + 2)
+        if (value.isEmpty() || !endOfValue(i + 2)) { return None }
+        let lower = name.toAsciiLower()
+        for (target in ["Int8", "UInt8", "Int16", "UInt16", "Int32", "UInt32", "Int64", "UInt64", "Bool", "String"]) {
+            if (name == target || (lower != target.toAsciiLower() && !(target == "Bool" && lower == "boolean"))) {
+                continue
+            }
+            if (target == "Bool") {
+                if (value != "true" && value != "false") { return None }
+            } else if (target == "String") {
+                if (!value.startsWith("\"") || !value.endsWith("\"")) { return None }
+            } else {
+                let n = decimal(value) ?? return None
+                if (!fits(n, target)) { return None }
+            }
+            if (hasDeclaration(target)) { return None }
+            return edit("builtin_type", "核对仓颉类型名", "这里写的是类型 " + name +
+                "。按右边的值，如果使用仓颉的标准类型，请写 " + target + "。", i, i, target)
+        }
+        None
+    }
+
     private func collectionImport(i: Int64, d: Diagnostic): ?EditSuggestion {
         let name = t.word(i)
         if (!["ArrayList", "HashSet", "HashMap"].contains(name) ||
@@ -294,6 +348,9 @@ class EditPlanner {
 
     private func typo(i: Int64, name: String, clue: SourceClue): ?EditSuggestion {
         if (hasDeclaration(name)) { return None }
+        if (clue.kind == "similar_local" && (numberWord(name).isSome() ||
+            ["True", "False", "TRUE", "FALSE"].contains(name) ||
+            (t.word(i - 1) == "=" && t.word(i - 2) == clue.name))) { return None }
         if (clue.kind == "similar_function" || clue.kind == "similar_local") {
             return edit(clue.kind, "可能拼错了名字",
                 "没有找到 " + name + "。如果你要用的是第 ${clue.start.line} 行声明的 " + clue.name +
@@ -355,6 +412,8 @@ class EditPlanner {
         if (d.code == "sema_undeclared_identifier" || d.code == "sema_undeclared_type_name") {
             if (clues.isEmpty()) {
                 if (let Some(change) <- collectionImport(i, d)) { return change }
+                if (d.code == "sema_undeclared_type_name") { return builtinType(i, d) }
+                if (!name.isEmpty() && t.word(i + 1) == "(") { return standardOutput(i, name) }
             }
         }
         if (d.code == "sema_cannot_convert_literal") { return conversion(i, d) }
@@ -370,11 +429,12 @@ class EditPlanner {
             if (let Some(change) <- condition(i, d)) { return change }
         }
         if (d.code == "sema_mismatched_types" || !name.isEmpty()) {
-            if (!name.isEmpty() && !clues.isEmpty()) {
+            if (!name.isEmpty() && !clues.isEmpty() &&
+                !["assignment_type", "return_type", "parameter_type"].contains(clues[0].kind)) {
                 if (clues.size == 1) { return typo(i, name, clues[0]) }
                 return None
             }
-            return literal(i, d, name)
+            return literal(i, d, name, clues)
         }
         for (info in report.evidence) {
             if (info.line != d.line || info.column != d.column) { continue }

@@ -1,6 +1,7 @@
 package cjdiag_tool
 
 import cjdiag.*
+import cjdiag.compiler.*
 import std.env.*
 import std.fs.*
 
@@ -24,7 +25,7 @@ private func failure(machine: Bool, message: String): Int64 {
     2
 }
 
-private func show(result: Check, machine: Bool, verify: Bool): Int64 {
+private func show(result: CompilerReport, machine: Bool, verify: Bool): Int64 {
     let original = result.original
     if (machine) {
         let second = if (let Some(r) <- result.verified) { r.toJson() } else { "null" }
@@ -92,7 +93,7 @@ main(args: Array<String>): Int64 {
     if (source.trimAscii().isEmpty() || source.contains("\u{0000}")) {
         return failure(machine, "源码为空或含有空字符。请提供 UTF-8 编码的仓颉源码。")
     }
-    try { return show(checkSource(source, verify, batch), machine, verify) }
+    try { return show(checkSource(source, verify: verify, firstOnly: verify && !batch), machine, verify) }
     catch (_: Exception) {
         return failure(machine, "无法完成本机编译。请核对 CANGJIE_HOME、仓颉 SDK 1.0.5 和可写的临时目录。")
     }
