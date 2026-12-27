@@ -148,6 +148,38 @@ public func guidance(d: Diagnostic): Guidance {
                 "break 或 continue 没有位于可控制的循环内。",
                 "检查循环体的大括号范围。若想提前结束整个函数，核对返回类型后再考虑 return。",
                 "main() { for (i in 0..5) { if (i == 2) { break }; println(i) } }")
+        case "lex_unterminated_single_line_string" =>
+            guideKnown(d, "字符串缺少结束引号",
+                "这一行有一处字符串开头，但编译器没有读到配对的结束引号。",
+                "从标出的位置向右看。输出文字时，把结束引号放在右括号前。若文字中有引号，请检查转义。",
+                "main() { println(\"hello\") }")
+        case "parse_expected_expr_or_decl_in" =>
+            if (d.message == "expected expression or declaration, found keyword 'else'") {
+                guideKnown(d, "else 前缺少能配对的 if",
+                    "编译器在这里遇到 else，却没有找到可以连接的 if 分支。",
+                    "向上检查 if 的条件和大括号。把 else 紧接在对应分支的右大括号后，不要夹入其他语句。",
+                    "main() { let x = 3; if (x > 0) { println(1) } else { println(0) } }")
+            } else {
+                guideKnown(d, "这里需要表达式或声明",
+                    "编译器无法把这部分读成一条完整的语句。",
+                    "先看前一行是否漏写值、分隔符或括号，再检查这里是否多了关键字。",
+                    "main() { let size = 3; println(size) }")
+            }
+        case "parse_expected_character" =>
+            guideKnown(d, "请检查报错位置前的分隔符",
+                "相邻内容没有按当前语法分开。更早的语法错误也可能让这里产生后续报错。",
+                "先核对第一条错误。形参名与类型之间用冒号，两个实参之间用逗号，独立语句可另起一行。",
+                "func sum(a: Int64, b: Int64): Int64 { a + b }\nmain() { println(sum(1, 2)) }")
+        case "parse_missing_body" =>
+            guideKnown(d, "请核对函数声明和函数体",
+                "编译器读完声明后没有在预期位置找到函数体。",
+                "检查参数列表后的返回类型前是否有冒号，再核对函数体左右大括号。",
+                "func answer(): Int64 { 42 }\nmain() { println(answer()) }")
+        case "parse_expected_expression" =>
+            guideKnown(d, "这里缺少完整的表达式",
+                "这段代码还需要一个值或可以求值的表达式。",
+                "查看报错位置前的等号或运算符，补上右侧内容，再检查括号是否配对。",
+                "main() { let n = 2 + 3; println(n) }")
         case "parse_expected_right_delimiter" =>
             guideKnown(d, "缺少配对的结束符",
                 "编译器读到了开始符号，却没有找到对应的结束符。",

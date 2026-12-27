@@ -53,3 +53,9 @@
 上轮 `512b8edc6adf11c727ba665c17c63a8c28889fdc` 于北京时间 22:52:20 提交，[库检查](https://github.com/Frank72316/cjdiag/actions/runs/52125796589)于 22:52:38 创建并通过。两平台 v0.8.0 标签均指向该提交。Doctor `eb96c236670687cbe9453910c2bac46d03775eee` 于 22:58:14 提交，[工作台检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52126486906)和[接入检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52126486879)均通过。后续自带程序入口 `dffa3e4a3c52f2cda948a835ea3a9c38f731140c` 于 23:08:36 提交，[工作台检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52127797787)于 23:08:54 创建并通过。23:08:57 已核对四个 main、库标签及共同进度。未留存精确上传完成时间。
 
 本次把可信单文件检查抽为可复用的可选子包，扩展标识符、类型证据和歧义处理。Windows 检查覆盖空工程、8 个示例和 140 个真实编译报错回归程序。详见[共同进度](cjdiag-progress.md)。
+
+## 2026-12-27 · 配对错误消息和改动行预览
+
+上一轮 `e51877a0e2d807300a8779bd063aa0806be3583b` 在北京时间 23:21:12 提交，23:21:30 创建的[库检查](https://github.com/Frank72316/cjdiag/actions/runs/52129389633)通过。工作台 `9656f9aab688ed38131048331b6d44f9e2c88af6` 于 23:26:11 提交，23:26:28 创建的[工作台检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52130012104)和[接入检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52130011998)均成功。23:26:40 核对 GitCode、GitHub 双项目 main、v0.9.0 标签指向和共同日志一致。精确上传完成时间未留存。
+
+本轮新增语法消息联合核对和可选源码改动预览，逐项检查见[共同进度](cjdiag-progress.md)。完整原始诊断仍可访问。语法恢复不会根据题目编号、答案或模型输出改写源码。

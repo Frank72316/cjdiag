@@ -31,7 +31,7 @@ private func closingEdit(source: String, start: SourcePosition, point: SourcePos
 }
 
 private func missingCloser(source: String, d: Diagnostic, span: ?SourceRange, point: SourcePosition,
-                           start: SourcePosition, end: SourcePosition, allow: Bool): ?Issue {
+                           start: SourcePosition, end: SourcePosition, allow: Bool, paired: Bool): ?Issue {
     let open = source[start.byteOffset..end.byteOffset]
     let close = match (open) {
         case "(" => ")"
@@ -45,6 +45,13 @@ private func missingCloser(source: String, d: Diagnostic, span: ?SourceRange, po
         primary.beginColumn != d.column || hint.kind != "hint" ||
         hint.message != "to match this opening '" + open + "'" || d.message != "unclosed delimiter: '" + open + "'" ||
         d.hint != "expected '" + close + "' here") { return None }
+    if (paired) {
+        let info = Guidance("先检查括号里的分隔符",
+            "源码里能找到与 " + open + " 配对的 " + close + "。前面的内容仍可能让编译器提前结束解析。",
+            "请核对相邻值之间是否漏写逗号或运算符。若是函数声明，还要检查形参名与类型间的冒号。", "", true)
+        let clue = SourceClue("opening_delimiter", open, "从这个位置开始，逐项核对内容。", start, end)
+        return Issue(d, info, span, "", [clue], None)
+    }
     let reason = "第 ${start.line} 行的 " + open + " 没有配对。编译器在第 ${point.line} 行期待 " + close + "。"
     let info = Guidance("缺少右括号 " + close, reason, "核对括号内的内容是否完整，再补上 " + close + "。", "", true)
     let clue = SourceClue("opening_delimiter", open, "从这个 " + open + " 开始检查括号内的内容。", start, end)
@@ -65,7 +72,7 @@ func relatedIssue(source: String, d: Diagnostic, span: ?SourceRange, index: Sour
     if (end.byteOffset <= start.byteOffset || end.byteOffset > point.byteOffset ||
         end.byteOffset - start.byteOffset > 96) { return None }
     if (d.code == "parse_expected_right_delimiter") {
-        return missingCloser(source, d, span, point, start, end, allow)
+        return missingCloser(source, d, span, point, start, end, allow, context.hasCloseAfter(start, point))
     }
     let name = source[start.byteOffset..end.byteOffset]
     let i = context.tokenAt(d)

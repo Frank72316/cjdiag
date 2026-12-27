@@ -4,7 +4,7 @@
 
 把一次仓颉编译的报错转成中文解释、源码位置和相关 API 声明。可用于编辑器、课程平台和 CI。只依赖仓颉标准库，运行时不联网，不需要 Doctor 服务或 API Key。
 
-**只想检查自己的程序？** 有 SDK 1.0.5 和 Python 3.9+ 时，在本仓库根目录运行 `python3 scripts/build-cli.py --out ../cjdiag-bin`，Windows 可将 `python3` 换成 `py -3`。然后执行 `../cjdiag-bin/cjdiag --verify main.cj`，把文件名换成你的源码路径。改用 `--verify-all` 可以把多处建议放在同一份临时副本里复查。也可用 `--demo` 替换文件路径。工具只编译临时副本。[命令行用法和限制](examples/cli/README.md)
+**只想检查自己的程序？** 有 SDK 1.0.5 和 Python 3.9+ 时，在本仓库根目录运行 `python3 scripts/build-cli.py --out ../cjdiag-bin`，Windows 可将 `python3` 换成 `py -3`。然后执行 `../cjdiag-bin/cjdiag --verify main.cj`，把文件名换成你的源码路径。改用 `--verify-all` 可以把多处建议放在同一份临时副本里复查。也可用 `--demo` 替换文件路径。需要看修改前后的行时，使用 `--diff --verify-all`。工具只编译临时副本。[命令行用法和限制](examples/cli/README.md)
 
 **要在自己的仓颉工程里查错？** 下面用 `cjdiag.compiler` 直接检查一段源码。已经有编译器 JSON 时，只需 `import cjdiag.*` 做[纯解析](docs/quickstart.md)，这条路径不会启动编译器。
 
@@ -15,7 +15,7 @@
 **第一步，添加一行依赖。** 打开 `cjpm.toml`，找到已有的 `[dependencies]`，把下面一行放在它下方。仅当文件里没有这个区段时才新增区段标题。
 
 ```toml
-cjdiag = { git = "https://gitcode.com/A72316/cjdiag.git", tag = "v0.9.0" }
+cjdiag = { git = "https://gitcode.com/A72316/cjdiag.git", tag = "v0.10.0" }
 ```
 
 首次使用 Git 地址需要联网。完全离线时，解压本仓库到项目的同级目录 `cjdiag`，将上面那一行换成 `cjdiag = { path = "../cjdiag" }`。
@@ -50,7 +50,7 @@ three 在这里会被当作变量名，而 count 需要 Int64 整数。如果你
 
 `checkSource(code)` 默认只编译原文。加 `verify: true` 时，最多额外编译一份建议副本。仍有错误、没找到唯一改法或编译器本身出错时，请[区分这些状态](docs/compiler.md)。不改写原文件，不会把编译通过视为输出正确。
 
-如果你把 `"three"` 的引号删掉，编译器会把 `three` 视作变量。这个库还会核对整数声明，并提示可改成 `3`。[查看可确认的修改、放弃条件和 140 例回归检查](docs/clues.md)。
+如果你把 `"three"` 的引号删掉，编译器会把 `three` 视作变量。这个库还会核对整数声明，并提示可改成 `3`。[查看可确认的修改、放弃条件和 188 例回归检查](docs/clues.md)。
 
 ## 已有编译器输出时
 
@@ -98,7 +98,7 @@ three 在这里会被当作变量名，而 count 需要 Int64 整数。如果你
 - [默认附带的常见 API 签名](docs/starter.md)
 - [UTF-8、UTF-16 与多行源码定位](docs/positions.md)
 - [BM25 检索与自定义文档](docs/bm25.md)
-- [27 类中文解释与可编译的小例子](docs/guidance.md)
+- [32 类中文解释与可编译的小例子](docs/guidance.md)
 - [编辑器诊断与 UTF-16 高亮范围](docs/editor.md)
 - [导出 SARIF 2.1.0 报告](docs/sarif.md)及[转换程序](examples/export)
 - [按签名、参数和对象类型选择 API](docs/signatures.md)及[独立示例](examples/lookup)

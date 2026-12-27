@@ -30,6 +30,11 @@ func planSortsDeduplicatesAndRefusesStaleText(): Unit {
     let changed = plan.edits
     changed[0] = changed[1]
     @Expect(plan.edits[0].before, "three")
+    @Expect(plan.preview(source).size, 1)
+    @Expect(plan.preview(source)[0].before, source)
+    @Expect(plan.preview(source)[0].after, p + "3; let ok: Bool = false; println(unbound) }")
+    @Expect(plan.preview(source + " ").isEmpty())
+    @Expect(plan.edits[0].preview(source)[0].after.contains("Bool = False"))
     @Expect(plan.applyTo(source).getOrThrow(), p + "3; let ok: Bool = false; println(unbound) }")
     @Expect(plan.applyTo(source + " ").isNone())
     @Expect(planRepairs(view, source + " ").state, "stale")
@@ -165,4 +170,19 @@ func editorImportUsesAnEmptySelectionAndPreservesCrLf(): Unit {
     @Expect(edit.field("range").field("start").field("character").integerValue() == 0)
     @Expect(edit.field("range").field("end").field("character").integerValue() == 0)
     @Expect(edit.field("newText").stringValue() == "import std.collection.ArrayList\r\n")
+}
+
+@Test
+func reviewLinesRespectBOMAndHideControlSequences(): Unit {
+    let prefix = "main() { let n: Int64 = "
+    let text = "\u{FEFF}" + prefix + "three; println(n) }\r\n"
+    let record = viewFor(text, [errorName("three",prefix.size + 1)])
+    let edit = record.primary.getOrThrow().suggestion.getOrThrow()
+    let preview = edit.preview(text)
+    @Expect(preview.size,1)
+    @Expect(preview[0].line,1)
+    @Expect(preview[0].after,prefix + "3; println(n) }")
+    @Expect(edit.preview(text.trimAscii()).isEmpty())
+    let dangerous = LineChange(3, "x\u{001b}[31m", "y\u{202E}z")
+    @Expect(!dangerous.toText().contains("\u{001b}") && !dangerous.toText().contains("\u{202E}"))
 }

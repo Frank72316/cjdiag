@@ -51,7 +51,7 @@ main() { println(sum(2, 5)) }
 
 ## 内置规则
 
-以下 27 个诊断码均使用 Cangjie SDK 1.0.5 的 `cjc --diagnostic-format json` 核对过。前 26 条匹配 `error`，最后一条匹配 `warning`。大小写必须一致。其他 SDK 若更改诊断码，调用方仍可读取原始提示。
+以下 32 个诊断码均使用 Cangjie SDK 1.0.5 的 `cjc --diagnostic-format json` 核对过。前 31 条匹配 `error`，最后一条匹配 `warning`。大小写必须一致。其他 SDK 若更改诊断码，调用方仍可读取原始提示。
 
 | 编译器诊断码 | 中文标题 |
 | --- | --- |
@@ -78,6 +78,11 @@ main() { println(sum(2, 5)) }
 | `sema_invalid_access_control` | 成员不可访问 |
 | `sema_invalid_loop_control` | 循环控制语句位置不对 |
 | `parse_expected_one_of_identifier_or_pattern` | 声明需要有效的名字 |
+| `lex_unterminated_single_line_string` | 字符串缺少结束引号 |
+| `parse_expected_expr_or_decl_in` | 这里需要表达式或声明，孤立的 else 另有说明 |
+| `parse_expected_character` | 请检查报错位置前的分隔符 |
+| `parse_missing_body` | 请核对函数声明和函数体 |
+| `parse_expected_expression` | 这里缺少完整的表达式 |
 | `parse_expected_right_delimiter` | 缺少配对的结束符 |
 | `parse_expected_left_paren_after` | 缺少左圆括号 |
 | `sema_missing_entry` | 可执行程序缺少入口 |

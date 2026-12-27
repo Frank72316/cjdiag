@@ -16,13 +16,19 @@ public class EditSuggestion {
             source.size + after.size - before.size <= 65536
     }
 
+    /** Opt-in comparison on the exact original snapshot. */
+    public func preview(source: String): Array<LineChange> {
+        if (!matches(source)) { return [] }
+        reviewLines(source, [this])
+    }
+
     public func applyTo(source: String): ?String {
         if (!matches(source)) { return None }
         Some(source[0..start.byteOffset] + after + source[end.byteOffset..source.size])
     }
 }
 
-private func decimal(text: String): ?Int64 {
+func decimal(text: String): ?Int64 {
     if (text.isEmpty() || text.size > 18) { return None }
     let negative = text[0] == 45
     let begin = if (negative) { 1 } else { 0 }
@@ -45,7 +51,7 @@ func numberWord(text: String): ?Int64 {
     chinese.indexOf(text)
 }
 
-private func fits(n: Int64, target: String): Bool {
+func fits(n: Int64, target: String): Bool {
     match (target) {
         case "Int8" => n >= -128 && n <= 127
         case "UInt8" => n >= 0 && n <= 255
@@ -105,13 +111,13 @@ class EditPlanner {
             target = t.word(i - 2)
             variable = t.word(i - 4)
         } else {
-            if (clues.size != 1 || !["assignment_type", "return_type", "parameter_type"].contains(clues[0].kind)) {
+            if (clues.size != 1 || !["assignment_type", "return_type", "parameter_type", "array_element_type"].contains(clues[0].kind)) {
                 return None
             }
             let site = expectedValue(t, i) ?? return None
             if (t.items[site.typeIndex].start != clues[0].start.byteOffset || site.kind != clues[0].kind) { return None }
             target = clues[0].name
-            variable = "第 " + clues[0].start.line.toString() + " 行声明的" + site.description
+            variable = "第 " + clues[0].start.line.toString() + " 行声明的 " + site.description
         }
         if (variable.size > 96 || target.size > 16) { return None }
         let token = t.word(i)
@@ -430,7 +436,7 @@ class EditPlanner {
         }
         if (d.code == "sema_mismatched_types" || !name.isEmpty()) {
             if (!name.isEmpty() && !clues.isEmpty() &&
-                !["assignment_type", "return_type", "parameter_type"].contains(clues[0].kind)) {
+                !["assignment_type", "return_type", "parameter_type", "array_element_type"].contains(clues[0].kind)) {
                 if (clues.size == 1) { return typo(i, name, clues[0]) }
                 return None
             }

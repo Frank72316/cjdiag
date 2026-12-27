@@ -233,6 +233,92 @@ case('word_or_local', 'main(){let tree=2;println(tree);let n:Int64=three;println
 case('print_or_local', 'main(){let tree=1;println(tree);println(three)}', clues=['similar_local'])
 
 
+# Punctuation recovery and typed arrays. Keep the complete set of compiler
+# errors for each cascade, including every declined ambiguous counterpart.
+for name in ('colon_param', 'colon_param_str', 'colon_param_cn', 'param_unknown',):
+    MULTIPLE[name] = ['parse_expected_right_delimiter', 'parse_expected_character']
+for name in ('colon_amount', 'colon_label', 'colon_range', 'colon_expr', 'colon_wrong',):
+    MULTIPLE[name] = ['parse_expected_one_of_type_or_initializer', 'parse_expected_character']
+for name in ('colon_value',):
+    MULTIPLE[name] = ['parse_expected_one_of_type_or_initializer', 'parse_expected_character', 'parse_expected_expr_or_decl_in']
+for name in ('colon_ret', 'colon_ret_string', 'return_unknown',):
+    MULTIPLE[name] = ['parse_missing_body', 'parse_expected_character']
+for name in ('comma_call', 'comma_three', 'comma_bool', 'comma_text', 'comma_subscript', 'comma_overload', 'comma_unrelated', 'comma_not_arity', 'comma_bad_type', 'comma_expr',):
+    MULTIPLE[name] = ['parse_expected_right_delimiter', 'parse_expected_character', 'parse_expected_expr_or_decl_in']
+exact('typed_array', 'main(){let n:Array<Int16> = [1, «"3"», 2];println(n)}',
+      'integer_text', '3', ['array_element_type'])
+exact('bool_array', 'main(){let status: Array<Bool> = [«True», false];println(status)}',
+      'boolean_case', 'true', ['array_element_type'])
+exact('word_array', 'main(){let counts: Array<UInt8> = [1, «three»];println(counts)}',
+      'number_word', '3', ['array_element_type'])
+exact('string_array', 'main(){let extra:Array<Int64> = [1, 2, «"三"»];println(extra)}',
+      'integer_text', '3', ['array_element_type'])
+exact('quote_print', 'main(){\n    println("今天🐇«»)\n}',
+      'close_quote', '"', ['opening_quote'])
+exact('quote_single', 'main(){\n    println(\'Cangjie!«»)\n}',
+      'close_quote', '\'', ['opening_quote'])
+exact('quote_semicolon', 'main(){\n    println("hello«»);\n}',
+      'close_quote', '"', ['opening_quote'])
+exact('quote_decl', 'main(){\nlet label: String = "小白兔«»\nprintln(label)\n}',
+      'close_quote', '"', ['opening_quote'])
+exact('quote_oneline', 'main(){ print("Cangjie!«») }',
+      'close_quote', '"', ['opening_quote'])
+exact('colon_param', 'func twice(n«» Int64):Int64 {n*2}\nmain(){println(twice(3))}',
+      'parameter_colon', ':', ['separator_after'])
+exact('colon_param_str', 'func say(s«» String):Unit {println(s)}\nmain(){say("hi")}',
+      'parameter_colon', ':', ['separator_after'])
+exact('colon_param_cn', 'func 加法(甲: Int64, 乙«» Int64):Int64 {甲+乙}\nmain(){println(加法(2,5))}',
+      'parameter_colon', ':', ['separator_after'])
+exact('colon_amount', 'main(){\n  let 金额«» Int64 = 44\n println(金额)\n}',
+      'local_colon', ':', ['separator_after'])
+exact('colon_value', 'main(){let count«» Int64 = 3;println(count)}',
+      'local_colon', ':', ['separator_after'])
+exact('colon_label', 'main(){\n  let s«» String = "test"\n  println(s)\n}',
+      'local_colon', ':', ['separator_after'])
+exact('colon_ret', 'func a(x:Int64)«» Int64 {x+1}\nmain(){println(a(1))}',
+      'return_colon', ':', ['separator_after'])
+exact('colon_ret_string', 'func label()«» String {"hi"}\nmain(){println(label())}',
+      'return_colon', ':', ['separator_after'])
+exact('comma_call', 'func add(x:Int64,y:Int64):Int64{x+y}\nmain(){println(add(12«» 3))}',
+      'argument_comma', ',', ['separator_after'])
+exact('comma_three', 'func a(x:Int64,y:Int64,z:Int64):Int64{x+y+z}\nmain(){println(a(1,2«» 3))}',
+      'argument_comma', ',', ['separator_after'])
+exact('comma_bool', 'func mix(a:Int64, b:Bool):Int64{if(b){a}else{1}}\nmain(){\n    println(mix(42«» true))\n}',
+      'argument_comma', ',', ['separator_after'])
+exact('comma_text', 'func greet(a:String,b:String):String{a+b}\nmain(){\n println(greet("小"«» "兔"))\n}',
+      'argument_comma', ',', ['separator_after'])
+exact('comma_list', 'main(){let values=[1«» 2,3];println(values)}',
+      'array_comma', ',', ['separator_after'])
+exact('comma_typed', 'main(){\n  let a: Array<Int64> = [1, 2«» 3]\n  println(a)\n}',
+      'array_comma', ',', ['separator_after'])
+exact('comma_words', 'main(){let labels=["abc"«» "hello", "world"]; println(labels)}',
+      'array_comma', ',', ['separator_after'])
+case('quote_escape', 'main(){\n    println("name\\"?)\n}')
+case('quote_open', 'main() {\nprintln("test\n}')
+case('quote_unknown', 'main(){\n    label("text)\n}')
+case('quote_comment', 'main(){\n    println("say // maybe)\n}')
+case('quote_inner', 'main(){\n    println("a (test))\n}')
+case('quote_complex', 'main(){\n    println("a) + 1)\n}')
+case('quote_nontxt', 'main(){\n    let n: Int64 = "3\n    println(n)\n}')
+case('param_unknown', 'func t(n Double):Double {n}\nmain(){println(t(3.0))}')
+case('colon_range', 'main(){\nlet n UInt8 = 300\nprintln(n)\n}')
+case('colon_expr', 'main(){\nlet n Int64 = 1+2\nprintln(n)\n}')
+case('colon_wrong', 'main(){\nlet n Bool = 3\nprintln(n)\n}')
+case('return_unknown', 'func f() NotAType {3}\nmain(){println(f())}')
+case('comma_no_other', 'main(){let a = [1 2];println(a)}')
+case('comma_mixed', 'main(){let a = [1 2, "3"];println(a)}')
+case('comma_subscript', 'main(){let a = [1,2,3];println(a[1 2])}')
+case('comma_overload', 'func f(x:Int64,y:Int64):Int64{x+y}\nfunc f(x:Bool,y:Bool):Bool{x||y}\nmain(){println(f(2 3))}')
+case('comma_unrelated', 'main(){\n println(2 3)\n}')
+case('comma_not_arity', 'func f(x:Int64):Int64{x}\nmain(){println(f(2 3))}')
+case('comma_bad_type', 'func f(x:Int64,y:Bool):Int64{if(y){x}else{0}}\nmain(){println(f(2 3))}')
+case('comma_expr', 'func f(x:Int64,y:Int64):Int64{x+y}\nmain(){println(f(1+2 3))}')
+case('array_untyped', 'main(){let ns=[1,"2",3];println(ns)}')
+case('array_wrong', 'main(){let ns:Array<UInt8> = [0,"256"];println(ns)}')
+case('array_math', 'main(){let ns:Array<Int64> = [1,three+1,2];println(ns)}')
+case('isolated_else', 'main(){\n    let x = 3\n    else {println(x)}\n}')
+
+
 def command(args, cwd):
     return subprocess.run(args, cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True, timeout=90)
 
@@ -261,11 +347,12 @@ def apply(source, edit):
     a, b = at(edit['range']['start']), at(edit['range']['end'])
     assert a <= b and source[a:b] == edit['before'], (source, edit)
     if a == b:
-        assert edit['kind'] in {'close_delimiter', 'collection_import'} and edit['after'], edit
+        assert edit['kind'] in {'close_delimiter', 'collection_import', 'close_quote', 'parameter_colon',
+                                'local_colon', 'return_colon', 'argument_comma', 'array_comma'} and edit['after'], edit
     return source[:a] + edit['after'] + source[b:]
 
 
-def inspect_one(inspector, folder, spec):
+def inspect_one(inspector, folder, spec, captures):
     name, source, kind, before, after, clues = spec
     source = source.replace('\n', '\r\n') if name in ('bare_word', 'array_slice', 'unicode_prefix') else source
     (folder / 'input.cj').write_bytes(source.encode())
@@ -302,6 +389,12 @@ def inspect_one(inspector, folder, spec):
         (folder / 'input.cj').write_bytes(revised.encode())
         second = command(compiler, folder)
         assert second.returncode == 0, second.stderr[:260]
+    if captures is not None:
+        # Only the hand-written fixture, compiler bytes and independently checked
+        # expectation. Do not give another consumer the library's output.
+        captures.append(dict(case=name, source=source, stderr=initial.stderr.decode('utf-8'),
+                             exitCode=initial.returncode, proposal=kind,
+                             expected=EXPECTED.get(name, expected) if kind else None))
     return dict(case=name, code=error['code'], codes=[x['code'] for x in errors], proposal=kind, before=before if kind else None,
                 after=after if kind else None, clues=[x['kind'] for x in error['clues']],
                 originalExit=initial.returncode, recompiledExit=0 if kind else None)
@@ -310,7 +403,9 @@ def inspect_one(inspector, folder, spec):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--report', type=Path, help='Optional new JSON report, outside the package')
+    parser.add_argument('--interop', type=Path, help='New JSON file of fixed compiler inputs for an external consumer')
     args = parser.parse_args()
+    captures = [] if args.interop else None
     if not __debug__:
         raise SystemExit('Run without -O so all checks are active')
     with TemporaryDirectory(prefix='cjdiag-repairs-') as workspace:
@@ -320,7 +415,7 @@ def main():
         rows, failures = [], []
         for spec in CASES:
             try:
-                rows.append(inspect_one(inspector, base, spec))
+                rows.append(inspect_one(inspector, base, spec, captures))
             except (AssertionError, ValueError, KeyError) as exc:
                 failures.append(spec[0])
                 print('FAIL', spec[0], str(exc)[:370], flush=True)
@@ -330,6 +425,9 @@ def main():
         print('PASS', len(rows), 'programs with real cjc errors.', len(rows) - counts['withheld'],
               'expected one-span edits recompiled,', counts['withheld'], 'negative controls withheld.')
         print(dict(counts))
+        if args.interop:
+            with args.interop.open('x', encoding='utf-8', newline='\n') as f:
+                json.dump(dict(kind='cjdiag-interop-v1', compiler=version, cases=captures), f, ensure_ascii=False)
         if args.report:
             with args.report.open('x', encoding='utf-8') as f:
                 json.dump(dict(compiler=version, scope='developer regression; no example executed', rows=rows),

@@ -47,7 +47,9 @@ class SourceClues {
         for (d in result.diagnostics) {
             if (d.file != file || d.severity != "error") { continue }
             if (d.code == "sema_undeclared_identifier") { names = true }
-            if (d.code == "parse_expected_one_of_identifier_or_pattern" || d.code == "sema_need_named_argument" ||
+            if (d.code == "sema_invalid_binary_expr" || d.code == "sema_invalid_loop_control" ||
+                d.code == "parse_expected_right_delimiter" ||
+                d.code == "parse_expected_one_of_identifier_or_pattern" || d.code == "sema_need_named_argument" ||
                 d.code == "parse_expected_left_paren_after" ||
                 d.code == "sema_redefinition" || d.code == "sema_undeclared_type_name" || d.code == "sema_wrong_number_of_arguments" ||
                 d.code == "sema_mismatched_types" ||
@@ -77,6 +79,13 @@ class SourceClues {
             return offsets.get(position.byteOffset) ?? -1
         }
         -1
+    }
+
+    func hasCloseAfter(open: SourcePosition, point: SourcePosition): Bool {
+        if (!enabled) { return false }
+        let k = offsets.get(open.byteOffset) ?? return false
+        let partner = tokens.items[k].pair
+        partner > k && tokens.items[partner].start >= point.byteOffset
     }
 
     func isIdentifierAt(point: SourcePosition, name: String): Bool {
@@ -126,7 +135,7 @@ class SourceClues {
             let block = tokens.items[closed].block
             let endLine = tokens.items[tokens.items[block].pair].line
             seen.add(all: mark(closed, 1, "closed_block", name,
-                "这处 " + name + " 在第 ${endLine} 行已经结束的代码块内。"))
+                "这处 " + name + " 在第 ${endLine} 行已经结束的代码块内。若只在块内使用，把读取移回块内。若块外也要用，请在外层声明并保证读取前已赋值。"))
         }
         if (later >= 0) {
             seen.add(all: mark(later, 1, "declared_later", name,
@@ -192,7 +201,7 @@ class SourceClues {
         let names = ArrayList<String>()
         for ((start, end) in tokens.parts(i + 1)) {
             if (end != start + 3 || !tokens.isName(start) || tokens.word(start + 1) != ":" ||
-                !tokens.isName(start + 2) || tokens.word(start).size > 96 || names.size >= 8) { return None }
+                !tokens.isName(start + 2) || tokens.word(start + 2).size > 96 || tokens.word(start).size > 96 || names.size >= 8) { return None }
             names.add(tokens.word(start))
         }
         Some(names.toArray())
@@ -224,7 +233,13 @@ class SourceClues {
         let check = if (params.size == 0) { "没有形参" } else {
             "形参依次是 " + String.join(params, delimiter: "、")
         }
-        let step = if (found < params.size) {
+        let step = if (found + 1 == params.size) {
+            let (a,_) = tokens.parts(candidate + 1)[found]
+            let typ = tokens.word(a + 2)
+            let ordinal = (found + 1).toString()
+            "请确认已有实参的顺序。若前面的实参都对，第 " + ordinal + " 个形参 " +
+                params[found] + " 需要 " + typ + "，请按题意补充这个值。"
+        } else if (found < params.size) {
             "还有 " + (params.size - found).toString() + " 个参数需要按题意补充。"
         } else {
             "多传了 " + (found - params.size).toString() + " 个参数，请核对顺序。"
@@ -303,9 +318,32 @@ class SourceClues {
     // These alternatives must never be passed to applyTo as a guessed fix.
     func adviceAt(at: Int64, d: Diagnostic, identifier: String, facts: Array<SourceClue>): Guidance {
         let base = guidance(d)
+        if (enabled && d.severity == "error" && at >= 0 && facts.isEmpty()) {
+            if (let Some(cause) <- explainExpression(tokens, at, d)) { return cause }
+        }
+        if (d.code == "sema_mismatched_types" && facts.size == 1 && facts[0].kind == "return_type" &&
+            tokens.word(at).startsWith("\"") && d.hint == "expected '" + facts[0].name + "', found 'Struct-String'") {
+            let target = facts[0].name
+            return Guidance("返回的文字与函数声明不一致", "函数声明要求 " + target + "，这里返回了字符串。",
+                "如果函数应该返回文字，核对调用处后把返回类型改成 String。如果需要 " + target +
+                "，请改为返回这种类型的值。", "", true)
+        }
         let fallback = if (!identifier.isEmpty() && identifier.size <= 192) {
             Guidance(base.title, "在报错位置找不到名为 " + identifier + " 的声明。", base.action, base.example, base.matched)
         } else { base }
+        if (!identifier.isEmpty() && facts.size == 2 && facts[0].kind == "closed_block" &&
+            facts[1].kind == "declared_later") {
+            return Guidance("有两个同名声明，这一行都不能用", identifier +
+                " 的一处声明只在上面的代码块内有效，另一处声明还没执行到。", "请核对两处声明，再决定这一行要读取哪个值。", "", true)
+        }
+        if (facts.size == 1 && facts[0].kind == "closed_block") {
+            return Guidance("变量的作用域已经结束", "上面的代码块里声明了 " + identifier +
+                "。离开右大括号后，这一行就不能再读取它。", facts[0].detail, "", true)
+        }
+        if (facts.size == 1 && facts[0].kind == "declared_later") {
+            return Guidance("使用变量的时间早于声明", identifier +
+                " 的声明写在了这次使用之后。", facts[0].detail, "", true)
+        }
         if (facts.size == 1 && facts[0].kind == "similar_local") {
             if (let Some(n) <- numberWord(identifier)) {
                 return Guidance("这里有两种可能的写法", identifier + " 没有声明，附近还有名字相近的 " +
@@ -314,7 +352,7 @@ class SourceClues {
             }
         }
         if (!identifier.isEmpty() && facts.size == 1 &&
-            ["parameter_type", "assignment_type", "return_type"].contains(facts[0].kind)) {
+            ["parameter_type", "assignment_type", "return_type", "array_element_type"].contains(facts[0].kind)) {
             return Guidance("这里需要 " + facts[0].name + " 类型的值", "当前作用域读不到 " + identifier +
                 "。请先确认这是变量名还是直接要填的值。", facts[0].detail, "", true)
         }

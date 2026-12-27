@@ -29,6 +29,11 @@ func guideKnownErrors(): Unit {
         "sema_not_member_of",
         "sema_invalid_access_control",
         "sema_invalid_loop_control",
+        "lex_unterminated_single_line_string",
+        "parse_expected_expr_or_decl_in",
+        "parse_expected_character",
+        "parse_missing_body",
+        "parse_expected_expression",
         "parse_expected_right_delimiter",
         "parse_expected_left_paren_after",
         "sema_missing_entry"

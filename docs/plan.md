@@ -38,3 +38,16 @@ func preview(source: String, raw: String, exitCode: Int64): Unit {
 只有 `ready` 返回非空修改列表。`plan.edits` 每次返回数组副本，并按**原始**字节位置排序。相同位置、原文和替换内容才合并。两种集合需要插入到同一位置时会返回 `overlap`。调用 `applyTo` 时，如果正文有任何变化，包括换行和其他位置的空白，将返回 `None`。
 
 建议只根据本次编译生成。重新编译的结果可能出现下一条错误，调用方要把结果与原文分开显示。编译通过后还应根据程序用途检查输出。`planRepairs` 本身只在内存中计算计划。可参考[计划测试](../src/plan_test.cj)与[单文件复编接口](compiler.md)。
+
+## 按原行查看修改
+
+```cangjie
+let plan = planRepairs(view, source)
+for (row in plan.preview(source)) {
+    println(row.toText())
+}
+```
+
+`RepairPlan.preview` 将同一行的编辑合并成一条 `LineChange`，按原行号排序。只看一处时使用 `EditSuggestion.preview(source)`。原文件有任何变化，或计划不可用，返回空数组。`line` 按原文件从 1 开始计数。`before` 和 `after` 包含修改涉及的完整行，不包括原行结尾的换行符。新增导入时 `after` 内部可能新增一行。对照行可能含有敏感信息，请只在用户需要的界面上显示。
+
+`toText()` 为终端替换控制字符。请用 `applyTo` 生成准确的源码副本，不要用终端文本回写。命令行示例为 `cjdiag --diff --verify-all main.cj`。

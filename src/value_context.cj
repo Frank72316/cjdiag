@@ -86,10 +86,35 @@ private func argumentValue(t: SigTokens, at: Int64): ?ValueSite {
     site
 }
 
+// An explicitly typed array initializer, never a subscript or a nested list.
+private func arrayValue(t: SigTokens, at: Int64): ?ValueSite {
+    if (!["[", ","].contains(t.word(at - 1)) || ![",", "]"].contains(t.word(at + 1))) { return None }
+    var open = at - 1
+    while (open >= 8 && open >= at - 128) {
+        if (t.word(open) == "[" && t.items[open].pair > at) { break }
+        open--
+    }
+    if (open < 8 || open < at - 128 || t.word(open - 1) != "=" || t.word(open - 2) != ">" ||
+        !t.isName(open - 3) || t.word(open - 4) != "<" || t.word(open - 5) != "Array" ||
+        t.word(open - 6) != ":" || !t.isName(open - 7) || t.word(open - 7).size > 72 ||
+        !["let", "var"].contains(t.word(open - 8))) { return None }
+    let parts = t.parts(open)
+    if (parts.size > 64 || t.items[open].pair > open + 256) { return None }
+    var found: Int64 = -1
+    for (i in 0..parts.size) {
+        let (x,y) = parts[i]
+        if (x == at && y == at + 1) { found = i }
+        if (x >= y || (i > 0 && x != parts[i - 1][1] + 1) || (i == 0 && x != open + 1)) { return None }
+    }
+    if (found < 0) { return None }
+    ValueSite("array_element_type", open - 3, "数组 " + t.word(open - 7) + " 的第 " + (found + 1).toString() + " 个元素")
+}
+
 func expectedValue(t: SigTokens, at: Int64): ?ValueSite {
     if (at < 0 || at >= t.items.size) { return None }
     if (t.word(at - 1) == "=") { return assignedValue(t, at) }
     if (t.word(at - 1) == "return" || t.word(at - 1) == "{") { return returnedValue(t, at) }
+    if (let Some(element) <- arrayValue(t, at)) { return element }
     argumentValue(t, at)
 }
 

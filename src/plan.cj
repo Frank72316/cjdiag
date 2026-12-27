@@ -15,6 +15,12 @@ public class RepairPlan {
         get() { changes.clone() }
     }
 
+    /** A detached preview, grouped by original line. Includes potentially private source. */
+    public func preview(source: String): Array<LineChange> {
+        if (state != "ready" || source != snapshot) { return [] }
+        reviewLines(source, changes)
+    }
+
     /** Nothing is returned if any byte changed or this plan was rejected. */
     public func applyTo(source: String): ?String {
         if (state != "ready" || source != snapshot || changes.isEmpty()) { return None }

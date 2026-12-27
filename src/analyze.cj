@@ -93,8 +93,21 @@ public class OfflineAnalyzer {
         let report = signatures.forAnalysis(source, matched.toArray())
         let allowFix = result.parseState == "complete" && result.status == "compile_failed"
         let planner = EditPlanner(source, positions, context, report, signatures)
+        let punctuation: ?Issue = if (allowFix && !spans.isEmpty() && result.diagnostics[0].file == file) {
+            punctuationIssue(source, result.diagnostics, spans[0], positions)
+        } else { None }
         for (d in result.diagnostics) {
             if (d.file != file || !["error", "warning", "note"].contains(d.severity)) { continue }
+            if (let Some(leading) <- punctuation) {
+                if (issues.isEmpty()) {
+                    issues.add(leading)
+                } else {
+                    let note = Guidance("先复查前面的标点", "这条消息可能由同一处漏写的标点引起。",
+                        "先检查第一处建议，再编译一次，看看这条消息是否还在。", "", true)
+                    issues.add(Issue(d, note, spans[issues.size], "", [], None))
+                }
+                continue
+            }
             if (result.diagnostics.size <= 64) {
                 if (let Some(related) <- relatedIssue(source, d, spans[issues.size], positions, context,
                     allowFix && result.diagnostics.size == 1)) {

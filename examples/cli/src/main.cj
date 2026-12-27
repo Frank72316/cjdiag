@@ -10,6 +10,7 @@ private func usage(): Unit {
     println("  cjdiag main.cj              编译副本，给出解释和建议")
     println("  cjdiag --verify main.cj     另编译一份采用首条建议的副本")
     println("  cjdiag --verify-all main.cj 核对最多 8 处互不冲突的建议，合成一份副本编译")
+    println("  cjdiag --diff --verify-all main.cj  额外显示改动行，可能含有私密内容")
     println("  cjdiag --json main.cj       输出结构化诊断，可与 --verify 合用")
     println("  cjdiag --stdin              从标准输入读取 UTF-8 源码")
     println("  cjdiag --demo               检查内置的整数示例")
@@ -25,7 +26,17 @@ private func failure(machine: Bool, message: String): Int64 {
     2
 }
 
-private func show(result: CompilerReport, machine: Bool, verify: Bool): Int64 {
+private func preview(result: CompilerReport, source: String): Array<LineChange> {
+    if (result.planState == "ready") { return planRepairs(result.original, source).preview(source) }
+    if (result.planState == "first") {
+        if (let Some(issue) <- result.original.primary) {
+            if (let Some(edit) <- issue.suggestion) { return edit.preview(source) }
+        }
+    }
+    []
+}
+
+private func show(result: CompilerReport, machine: Bool, verify: Bool, source: String, diff: Bool): Int64 {
     let original = result.original
     if (machine) {
         let second = if (let Some(r) <- result.verified) { r.toJson() } else { "null" }
@@ -37,6 +48,7 @@ private func show(result: CompilerReport, machine: Bool, verify: Bool): Int64 {
         println(original.toText())
         if (let Some(r) <- result.verified) {
             println("")
+            if (diff) { for (change in preview(result, source)) { println(change.toText()) } }
             if (result.planState == "ready") { println("复查同一份副本，共试改 ${result.applied} 处。") }
             if (r.result.status == "compile_passed") {
                 println("建议副本已重新编译通过。原文件未修改，程序未运行。")
@@ -73,12 +85,14 @@ main(args: Array<String>): Int64 {
     let batch = args.contains("--verify-all")
     let verify = batch || args.contains("--verify")
     if (batch && args.contains("--verify")) { return failure(machine, "请选择 --verify 或 --verify-all。") }
+    let diff = args.contains("--diff")
+    if (diff && (machine || !verify)) { return failure(machine, "--diff 需要 --verify 或 --verify-all，不能同时输出 JSON。") }
     let demo = args.contains("--demo")
     let pipe = args.contains("--stdin")
     if (demo && pipe) { return failure(machine, "请选择一项输入，文件、--stdin 或 --demo。") }
     var file = ""
     for (arg in args) {
-        if (["--json", "--verify", "--verify-all", "--demo", "--stdin"].contains(arg)) { continue }
+        if (["--json", "--verify", "--verify-all", "--diff", "--demo", "--stdin"].contains(arg)) { continue }
         if (demo || pipe || arg.startsWith("-") || !arg.endsWith(".cj") || !file.isEmpty()) {
             return failure(machine, "请传入一个 .cj 文件。使用 --help 查看用法。")
         }
@@ -93,7 +107,7 @@ main(args: Array<String>): Int64 {
     if (source.trimAscii().isEmpty() || source.contains("\u{0000}")) {
         return failure(machine, "源码为空或含有空字符。请提供 UTF-8 编码的仓颉源码。")
     }
-    try { return show(checkSource(source, verify: verify, firstOnly: verify && !batch), machine, verify) }
+    try { return show(checkSource(source, verify: verify, firstOnly: verify && !batch), machine, verify, source, diff) }
     catch (_: Exception) {
         return failure(machine, "无法完成本机编译。请核对 CANGJIE_HOME、仓颉 SDK 1.0.5 和可写的临时目录。")
     }

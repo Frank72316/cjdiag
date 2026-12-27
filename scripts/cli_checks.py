@@ -46,6 +46,15 @@ def check_cli(program, folder, version):
     edit = report['original']['issues'][0]['suggestion']
     expect((edit['before'], edit['after']) == ('three', '3'), 'Demo edit')
     expect(report['verification']['status'] == 'compile_passed', 'Demo recompile')
+    preview = invoke('--verify', '--diff', '--demo')
+    expect('-     let count: Int64 = three' in preview and '+     let count: Int64 = 3' in preview and
+           'println(count)' not in preview, 'Expected only the changed line')
+    same_line = b'main(){let n:Int64=three; let b:Bool=True;println(n);println(b)}\n'
+    diff = invoke('--verify-all', '--diff', '--stdin', data=same_line)
+    expect(diff.count('+ main()') == 1 and 'n:Int64=3; let b:Bool=true' in diff, 'Grouped diff')
+    expect('println(n);println(b)' not in invoke('--verify-all', '--stdin', data=same_line), 'Default leaked a line')
+    invoke('--verify', '--json', '--diff', '--demo', rc=2)
+    invoke('--diff', '--demo', rc=2)
     exercise = folder / '练习 & 检查 s'
     exercise.mkdir()
     source = exercise / '第 1 题.cj'
