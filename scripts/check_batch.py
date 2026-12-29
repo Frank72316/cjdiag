@@ -85,8 +85,11 @@ def check_batch(program, folder, version, manifest):
     expect('\u200b' not in run(2, 'a\u200b.cj') and '\u2066' not in run(2, 'b\u2066.cj'), 'invisible text suppressed')
     expect(read(2, 'directory.cj')['unchecked']==1, 'directory rejected')
     expect(read(2)['error']=='file_count' and read(2,*(['正常.cj']*9))['error']=='file_count','file limits')
+    from check_together import check_together
+    check_together(stage, run, version)
     if os.name != 'nt':
         (stage / 'linked.cj').symlink_to(stage / '正常.cj')
         expect(read(2, 'linked.cj')['unchecked']==1, 'symlink rejected')
+        expect(read(2, '--together', 'linked.cj', 'word.cj')['error']=='input_error','combined symlink rejected')
     expect(all((stage/k).read_bytes()==v for k,v in inputs.items()), 'original files cannot change')
     print('PASS  batch: 1-8 independent files, next steps for 10 failures, duplicate names, unchanged JSON and original files')

@@ -11,7 +11,7 @@ private class Item {
     Item(public let status: String, public let message: String, public let line: Int64) {}
 }
 
-private func readProgram(path: Path): String {
+func readProgram(path: Path): String {
     let info = FileInfo(path)
     if (!info.isRegular() || info.isSymbolicLink()) { throw Exception("Expected a regular file") }
     try (input = File(path, OpenMode.Read)) {
@@ -57,7 +57,7 @@ private func checkPath(name: String): Item {
     } catch (_: Exception) { return bad }
 }
 
-private func label(name: String): String {
+func label(name: String): String {
     if (!name.endsWith(".cj")) { return "输入文件" }
     try {
         let leaf = Path(name).fileName
@@ -71,15 +71,22 @@ private func usage(): Unit {
     println("  cjdiag-batch --demo")
     println("  cjdiag-batch a.cj b.cj")
     println("  cjdiag-batch --json a.cj b.cj")
-    println("按传入顺序逐份编译，每次 1 到 8 份，只检查可信的独立单文件。")
+    println("  cjdiag-batch --together entry.cj math.cj")
+    println("每份都有自己的 main 时逐份编译，1 到 8 份。共用一个 main 时用 --together，2 到 8 份。")
     println("普通模式给出首条错误和下一步。--json 只给出匿名统计与行号。")
-    println("不运行、不改写。不合并工程。退出码 0 全部编译通过，1 有编译错误，2 有文件未完成检查。")
+    println("只处理可信的本地代码，不运行、不改写。退出码 0 编译通过，1 有编译错误，2 未完成。")
 }
 
 main(args: Array<String>): Int64 {
     if (args.isEmpty() || (args.size == 1 && ["-h", "--help"].contains(args[0]))) { usage(); return 0 }
     let json = args[0] == "--json"
     let offset: Int64 = if (json) { 1 } else { 0 }
+    if (args.size > offset && args[offset] == "--together") {
+        let after = offset + 1
+        let second = !json && args.size > after && args[after] == "--json"
+        let start = if (second) { after + 1 } else { after }
+        return runTogether(args[start..args.size], json || second)
+    }
     let demo = args.size == offset + 1 && args[offset] == "--demo"
     let samples = [
         "main() {\n    println(5)\n}",

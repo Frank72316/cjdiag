@@ -51,7 +51,7 @@ main() { println(sum(2, 5)) }
 
 ## 内置规则
 
-以下 37 个诊断码均使用 Cangjie SDK 1.0.5 的 `cjc --diagnostic-format json` 核对过。前 36 条匹配 `error`，最后一条匹配 `warning`。大小写必须一致。其他 SDK 若更改诊断码，调用方仍可读取原始提示。
+以下 40 个诊断码均使用 Cangjie SDK 1.0.5 的 `cjc --diagnostic-format json` 核对过。前 39 条匹配 `error`，最后一条匹配 `warning`。大小写必须一致。其他 SDK 若更改诊断码，调用方仍可读取原始提示。
 
 | 编译器诊断码 | 中文标题 |
 | --- | --- |
@@ -91,6 +91,9 @@ main() { println(sum(2, 5)) }
 | `parse_expected_right_delimiter` | 缺少配对的结束符 |
 | `parse_expected_left_paren_after` | 缺少左圆括号 |
 | `sema_missing_entry` | 可执行程序缺少入口 |
+| `sema_redefinition_entry` | 同一程序有多个 main |
+| `sema_overload_conflicts` | 函数声明冲突 |
+| `package_multiple_package_declarations` | 这些文件的包名不一致 |
 | `chir_dce_unused_variable` | 变量声明后没有使用 |
 
 普通调用的参数放在圆括号中，如 `sum(2, 5)`。泛型的类型实参放在尖括号中，如 `Box<Int64>()`。二者有不同的诊断码和检查步骤。成员查找失败时，先确认点号左侧表达式的类型，再核对该类型公开的成员。

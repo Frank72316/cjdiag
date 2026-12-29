@@ -59,6 +59,23 @@ public func guidance(d: Diagnostic): Guidance {
                 "请检查 let 或 var 后面是否使用了关键字或缺少变量名。",
                 "取一个含义明确、没有与关键字冲突的名字，后面引用时也使用同一个名字。",
                 "main() { let itemCount = 2; println(itemCount) }")
+        case "sema_missing_entry" =>
+            guideKnown(d, "可执行程序缺少入口",
+                "这次编译需要生成一个可执行程序，但没有找到 main 函数。",
+                "如果这是辅助文件，请把含 main 的入口文件一起编译。库项目请按原工程的构建方式检查。",
+                "main() { println(5) }")
+        case "sema_redefinition_entry" =>
+            guideKnown(d, "同一程序有多个 main",
+                "一次生成一个可执行程序，只需要一个入口。",
+                "如果每份练习都能独立运行，请改用逐份编译。否则只选择同一程序需要的文件。", "main() { println(5) }")
+        case "sema_overload_conflicts" =>
+            guideKnown(d, "函数声明冲突",
+                "编译器不能区分这几份声明。",
+                "对照函数名和参数列表。多个 main 通常意味着选中了不同程序的入口。", "func show(n: Int64) { println(n) }\nmain() { show(5) }")
+        case "package_multiple_package_declarations" =>
+            guideKnown(d, "这些文件的包名不一致",
+                "本次一起编译的文件需要属于同一个包。",
+                "核对每份文件开头的 package 行。跨包依赖请回原工程构建。", "package demo\nmain() { println(5) }")
         case "sema_redefinition" =>
             guideKnown(d, "名称重复声明",
                 "当前作用域已有与这条声明冲突的名字。",
@@ -215,11 +232,6 @@ public func guidance(d: Diagnostic): Guidance {
                 "当前语法位置要求出现左圆括号。",
                 "查看报错前的关键字或声明，补齐成对的圆括号并检查其中的表达式。",
                 "main() { if (2 < 5) { println(\"ok\") } }")
-        case "sema_missing_entry" =>
-            guideKnown(d, "可执行程序缺少入口",
-                "当前编译目标需要一个 main 入口。",
-                "编写应用时检查入口文件是否参与编译。编写库时先确认构建目标是否设为了可执行程序。",
-                "main() { println(\"ready\") }")
         case _ => guideUnknown(d)
     }
 }

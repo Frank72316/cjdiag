@@ -28,7 +28,7 @@ private func limitedText(path: Path, limit: Int64): String {
     throw Exception("Read failed")
 }
 
-private class SingleFileCompiler {
+private class LocalCompiler {
     private let environment = HashMap<String, String>()
     private let executable: String
     private let directory: Path
@@ -69,6 +69,25 @@ private class SingleFileCompiler {
         code == 0 && (out + err).trimAscii().startsWith("Cangjie Compiler: 1.0.5 (")
     }
 
+    func together(parts: Array<String>): TogetherReport {
+        let units = Array<SourceUnit>(parts.size, { i => SourceUnit("part${i + 1}.cj", parts[i]) })
+        let args = ArrayList<String>()
+        for (arg in ["--diagnostic-format=json", "--error-count-limit", "16"]) { args.add(arg) }
+        for (item in units) {
+            File.writeTo(directory.join(item.name), item.source.toArray())
+            args.add(item.name)
+        }
+        args.add("-o")
+        args.add("combined.exe")
+        let (code, out, err) = capture(args.toArray(), "combined")
+        if ((!out.trimAscii().isEmpty() && !err.trimAscii().isEmpty()) ||
+            (code == 0 && !exists(directory.join("combined.exe")))) { throw Exception("Inconsistent capture") }
+        for (item in units) {
+            if (limitedText(directory.join(item.name), 65536) != item.source) { throw Exception("Source changed") }
+        }
+        diagnoseTogether(units, err + out, code)
+    }
+
     func analyze(source: String, name: String): Analysis {
         // All file names and flags are fixed. Nothing is launched except the
         // configured SDK's compiler. A successful build must leave an artifact.
@@ -89,10 +108,13 @@ public class CompilerReport {
         public let applied: Int64, public let planState: String) {}
 }
 
-private func withCompiler<T>(source: String, run: (SingleFileCompiler) -> T): T {
+private func requireSource(source: String): Unit {
     if (source.size > 65536 || source.trimAscii().isEmpty() || source.contains("\u{0000}")) {
         throw IllegalArgumentException("Expected nonblank UTF-8 source of at most 64 KiB without NUL")
     }
+}
+
+private func withCompiler<T>(run: (LocalCompiler) -> T): T {
     let parent = canonicalize(getTempDirectory())
     let name = "cjdiag-check-" + Random().nextUInt64().toString()
     let directory = parent.join(name)
@@ -100,7 +122,7 @@ private func withCompiler<T>(source: String, run: (SingleFileCompiler) -> T): T 
     Directory.create(directory)
     try {
         if (canonicalize(directory) != directory) { throw Exception("Unexpected workspace") }
-        let compiler = SingleFileCompiler(directory)
+        let compiler = LocalCompiler(directory)
         if (!compiler.checkVersion()) { throw Exception("Unsupported SDK") }
         return run(compiler)
     } finally {
@@ -110,10 +132,19 @@ private func withCompiler<T>(source: String, run: (SingleFileCompiler) -> T): T 
     }
 }
 
+/** Compile 2 to 8 trusted files as ONE executable package. Files are not run or overwritten. */
+public func checkTogether(sources: Array<String>): TogetherReport {
+    if (sources.size < 2 || sources.size > 8) { throw IllegalArgumentException("Expected 2 to 8 source files") }
+    let parts = sources.clone()
+    for (source in parts) { requireSource(source) }
+    withCompiler({ compiler: LocalCompiler => compiler.together(parts) })
+}
+
 /** Compile a trusted UTF-8 single file. Recompilation is opt-in, once. */
 public func checkSource(source: String, verify!: Bool = false, firstOnly!: Bool = false): CompilerReport {
     if (firstOnly && !verify) { throw IllegalArgumentException("firstOnly requires verify: true") }
-    withCompiler(source, { compiler: SingleFileCompiler =>
+    requireSource(source)
+    withCompiler({ compiler: LocalCompiler =>
         let first = compiler.analyze(source, "original")
         if (verify && !firstOnly) {
             let plan = planRepairs(first, source)
@@ -142,7 +173,8 @@ public func checkSource(source: String, verify!: Bool = false, firstOnly!: Bool 
  */
 public func reviewSource(source: String, maxRounds!: Int64 = 3): RepairReview {
     if (maxRounds < 1 || maxRounds > 3) { throw IllegalArgumentException("Expected 1 to 3 review rounds") }
-    withCompiler(source, { compiler: SingleFileCompiler =>
+    requireSource(source)
+    withCompiler({ compiler: LocalCompiler =>
         traceRepairs(source, maxRounds, { text: String, index: Int64 =>
             compiler.analyze(text, "review" + index.toString())
         })

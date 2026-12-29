@@ -2,6 +2,8 @@
 
 从 0.9.0 起，只需要单文件源码就可以调用 `cjdiag.compiler.checkSource`。如果宿主已经取得 cjc JSON 和退出码，选 [`cjdiag.diagnose`](quickstart.md) 即可省去第二次采集。两条路径共用同一套定位、解释和建议规则。
 
+如果多个文件共用一个入口，改用 [checkTogether](together.md)。分别编译入口和辅助文件容易出现找不到函数或缺少 main 的提示。
+
 ## 复制到新工程
 
 按 [README](../README.md) 添加 CJPM 依赖，或直接构建 [singlefile](../examples/singlefile)。配置可信的仓颉 SDK 1.0.5，使 `CANGJIE_HOME` 指向 SDK 根目录并载入其环境。程序只依赖仓颉标准库。检查时不需要网络、模型、密钥、Node.js 或 Python。

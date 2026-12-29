@@ -113,3 +113,9 @@ cjdiag 提交 `6f28ef63ec18865c491961993f9dfdae9668d824` 于 2026-12-29 北京�
 Doctor 提交 `cbf770c8e0c011265f54f0d91f80a285b3ef07da` 于 2026-12-29 北京时间 22:08:44 增加多文件逐项编译、返回复查、匿名对照报告和选择性导出副本。先推送 GitCode 主仓，再同步 GitHub。两边 main 一致。22:09:04 创建的 [Doctor 检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52537916600)和[库接入检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52537916705)均通过。22:09:18 核对四个 main、库、扩展、批量示例标签及共同进度文件。精确上传完成时间未留存。
 
 包含本节的提交更新批量检查普通模式。给本次 SDK 1.0.5 使用的独立工程 `cjdiag-batch-0.2.0.zip` 的 SHA-256 为 `e8882deeae79072188bcea9c82efd2c535e39b29eae71d142277683d466036c8`。ZIP 保留导出时间，其他构建不保证逐字节一致。
+
+cjdiag 提交 `561c45877e6e577d024dbe4e1d5a0c42e5f5182b` 于 2026-12-29 北京时间 22:19:23 增加批量首条报错的具体改法。[Linux 检查](https://github.com/Frank72316/cjdiag/actions/runs/52539861736)于 22:19:43 创建并通过。标签 `batch-v0.2.0` 指向此提交。
+
+Doctor 提交 `a08248c3959f77427359eceb7b331016d4297914` 于 2026-12-29 北京时间 22:32:52 接入同一套提示、下一份报错和批量工程下载。GitCode 推送后回读遇到一次 TLS 握手失败，再次读取成功后同步 GitHub。22:33:36 创建的[工作台检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52542404402)和[库接入检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52542404509)均通过。22:33:43 核对两个项目的 GitCode、GitHub 主分支和依赖标签，共同记录一致。精确上传完成时间未留存。
+
+包含本节的提交增加同一程序多文件诊断、独立示例和开发检查。Windows 单文件扩展 0.2.1 安装包 SHA-256 为 `312373c58639c27d9c9087950198c0436ee35a349b98c2efcd8f64f243fab760`。

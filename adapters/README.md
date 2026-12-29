@@ -4,7 +4,7 @@
 
 ## 在网页或编辑器中预览一个改法
 
-已有仓颉应用的 `Analysis.toJson()` 时，请同时复制 [editor.mjs](editor.mjs) 和 [argument.mjs](argument.mjs)。这两个小文件处理坐标换算、单处与多轮预览及用户选择，兼容浏览器与 Node.js，不需要 npm 安装。仓颉代码直接用 `EditSuggestion.applyTo` 即可。以下接口对应 cjdiag v0.13.0。
+已有仓颉应用的 `Analysis.toJson()` 时，请同时复制 [editor.mjs](editor.mjs) 和 [argument.mjs](argument.mjs)。这两个小文件处理坐标换算、单处与多轮预览及用户选择，兼容浏览器与 Node.js，不需要 npm 安装。仓颉代码直接用 `EditSuggestion.applyTo` 即可。以下接口对应 cjdiag v0.14.0。
 
 ## 把建议用在正确的副本上
 
@@ -14,7 +14,7 @@
 import { previewSuggestion } from './editor.mjs'
 
 function preview(report, original, current) {
-  if (report.schemaVersion !== 1 || report.libraryVersion !== '0.13.0' ||
+  if (report.schemaVersion !== 1 || report.libraryVersion !== '0.14.0' ||
       report.status !== 'compile_failed' || report.parseState !== 'complete') return null
   const issue = report.issues.find(x => x.severity === 'error')
   const edit = issue?.suggestion

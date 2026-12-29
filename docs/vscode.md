@@ -1,6 +1,6 @@
 # 在 VS Code 里使用仓颉查错库
 
-安装包的[使用说明](../adapters/vscode/README.md)列出了首次体验、修改确认、查看报错与适用范围。这里介绍离线包如何产生和复验。库本身仍可直接 `import cjdiag.*` 或 `import cjdiag.compiler.*`，无需安装扩展。扩展版本为 0.2.0，使用 cjdiag 0.13.0。
+安装包的[使用说明](../adapters/vscode/README.md)列出了首次体验、修改确认、查看报错与适用范围。这里介绍离线包如何产生和复验。库本身仍可直接 `import cjdiag.*` 或 `import cjdiag.compiler.*`，无需安装扩展。扩展版本为 0.2.1，使用 cjdiag 0.14.0。
 
 ## 从开源代码构建
 
@@ -10,7 +10,7 @@
 py -3.10 -B scripts/build-vscode.py --out ../cjdiag-vscode
 Push-Location ../cjdiag-vscode
 try {
-    npx --yes --package @vscode/vsce@4.1.1 vsce package --target win32-x64 --no-dependencies --out ../cjdiag-0.2.0-win32-x64.vsix
+    npx --yes --package @vscode/vsce@4.1.1 vsce package --target win32-x64 --no-dependencies --out ../cjdiag-0.2.1-win32-x64.vsix
 } finally {
     Pop-Location
 }
@@ -23,7 +23,7 @@ try {
 只测试自己构建、确认可信的安装包。需要 Windows x64 桌面版 VS Code，且 `code.cmd` 在 PATH 中。使用[官方扩展宿主测试入口](https://code.visualstudio.com/api/working-with-extensions/testing-extension)。脚本打开一次独立的 VS Code 测试会话，配置、已安装扩展和临时目录都与常用配置分开，不会把插件安装到日常使用的配置中。
 
 ```powershell
-py -3.10 -B scripts/test-vscode.py ../cjdiag-0.2.0-win32-x64.vsix
+py -3.10 -B scripts/test-vscode.py ../cjdiag-0.2.1-win32-x64.vsix
 ```
 
 测试开始前逐字节比对将装入的扩展代码与当前检出文件。使用本地构建产物，不能据此认为外来 VSIX 的二进制可信。测试使用空白配置和已知的练习。包括中文路径、差异、快速修复、改选、Esc、手动修改、CRLF、跨行参数、撤销、后台完成、自动保存保护、复查记录、原文件不变和取消清理。不会运行练习程序。保留一次开发检查目录可另加 `--folder ../cjdiag-host-check`。

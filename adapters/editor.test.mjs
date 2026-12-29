@@ -4,7 +4,7 @@ import {utf16Offsets,previewSuggestion,previewPlan,previewReview,previewChoices}
 
 
 function result(issues=[]) {
-  return {schemaVersion:1, libraryVersion:'0.13.0', issues, diagnosticCount:issues.length,
+  return {schemaVersion:1, libraryVersion:'0.14.0', issues, diagnosticCount:issues.length,
     exitCode:issues.length?1:0, status:issues.length?'compile_failed':'compile_passed',
     parseState:issues.length?'complete':'empty'};
 }

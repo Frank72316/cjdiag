@@ -19,6 +19,8 @@ python3 scripts/build-cli.py --out ../cjdiag-bin
 
 **函数少传了一个参数？** 运行 `cjdiag --review --ask --diff add.cj`。核对声明后填入 `3`，看 `add(2)` 变成 `add(2, 3)`，再确认复编结果。[试一次补参数](docs/arguments.md)
 
+**一个程序拆成了多个文件？** 用 [`checkTogether([entry, math])`](docs/together.md) 一起编译，错误会标明来自哪个文件。调用 `add(2)` 时少传一个参数，还能从入口文件定位到另一份文件的候选声明。每次 2 到 8 份文件，共用一个 `main()`。命令行可以用 `cjdiag-batch --together entry.cj math.cj`。
+
 **要在自己的仓颉工程里查错？** 下面用 `cjdiag.compiler` 直接检查一段源码。已经有编译器 JSON 时，只需 `import cjdiag.*` 做[纯解析](docs/quickstart.md)，这条路径不会启动编译器。
 
 **想一次检查几份练习？** [批量检查示例](examples/batch)接收 1 至 8 份独立的 `.cj` 程序。按顺序显示每份的首条错误和下一步。遇到 `three` 会区分整数赋值、打印单词和引用变量。少传参数时可对照声明行和参数类型。也可以只输出不含文件名、源码与提示内容的 JSON。用 `python3 scripts/make-batch.py ../cjdiag-batch.zip` 可从本仓库生成不需要联网的独立工程。用户解压后只需仓颉 SDK，不必再安装 Python 或 Git。
@@ -30,7 +32,7 @@ python3 scripts/build-cli.py --out ../cjdiag-bin
 **第一步，添加一行依赖。** 打开 `cjpm.toml`，找到已有的 `[dependencies]`，把下面一行放在它下方。仅当文件里没有这个区段时才新增区段标题。
 
 ```toml
-cjdiag = { git = "https://gitcode.com/A72316/cjdiag.git", tag = "v0.13.0" }
+cjdiag = { git = "https://gitcode.com/A72316/cjdiag.git", tag = "v0.14.0" }
 ```
 
 首次使用 Git 地址需要联网。若下载中断后提示缓存中缺少 `cjpm.toml`，可改用本地依赖，不必清空整套缓存。完全离线时，解压本仓库到项目的同级目录 `cjdiag`，将上面那一行换成 `cjdiag = { path = "../cjdiag" }`。
@@ -80,6 +82,7 @@ three 在这里会被当作变量名，而 count 需要 Int64 整数。如果你
 | 多轮修复与复编记录 | [`reviewSource(code)` 和 `report.verifiedCopy(code)`](docs/review.md) |
 | 等待使用者选择意图，选定后在原有轮数内复编 | [`report.choices` 和 `report.choose(source, kind)`](docs/choices.md) |
 | 同一快照多处修改的预览与冲突检查 | [`planRepairs(view, source)`](docs/plan.md) |
+| 一次编译中的多个文件与跨文件位置 | [`diagnoseTogether(units, raw, exitCode)`](docs/together.md) |
 | 第一条主要诊断 | `view.primary` |
 | 编辑器高亮范围 | `view.editorJson` |
 | 编辑器里可选的快速修复 | [`editorCodeActions(source, view, uri, version)`](docs/editor.md) |
@@ -92,7 +95,7 @@ three 在这里会被当作变量名，而 count 需要 Int64 整数。如果你
 
 | 目录 | 用途 |
 | --- | --- |
-| [batch](examples/batch) | 顺序检查多份独立程序，输出中文摘要或按序号汇总的 JSON |
+| [batch](examples/batch) | 逐份检查独立程序，或将同一程序的多个文件一起编译，输出中文提示或匿名 JSON |
 | [arguments](examples/arguments) | 少传参数时确认顺序，填入最后一个值，复编副本，保留原文 |
 | [decisions](examples/decisions) | 明确要显示英文单词，选择后复编，拒绝在已改过的正文上沿用旧结果 |
 | [review](examples/review) | 多轮检查、逐行差异和编译通过后的候选副本，拒绝过期内容 |
@@ -120,7 +123,7 @@ three 在这里会被当作变量名，而 count 需要 Int64 整数。如果你
 - [UTF-8、UTF-16 与多行源码定位](docs/positions.md)
 - [网页与编辑器接入示例](adapters/README.md)，用原始字符串预览一处修改，保留 BOM、中文和 CRLF
 - [BM25 检索与自定义文档](docs/bm25.md)
-- [37 类中文解释与可编译的小例子](docs/guidance.md)
+- [40 类中文解释与可编译的小例子](docs/guidance.md)
 - [编辑器诊断与 UTF-16 高亮范围](docs/editor.md)
 - [导出 SARIF 2.1.0 报告](docs/sarif.md)及[转换程序](examples/export)
 - [按签名、参数和对象类型选择 API](docs/signatures.md)及[独立示例](examples/lookup)

@@ -61,4 +61,13 @@ with tempfile.TemporaryDirectory(prefix='batch-acceptance-') as tmp:
         raise SystemExit('Unexpected sample results')
     if [item['firstErrorLine'] for item in actual['items']] != [0,2,3]:
         raise SystemExit('Unexpected error line')
+    sources = ['samples/entry.cj', 'samples/math.cj']
+    joined = json.loads(run(project, 1, exe, '--json', '--together', *sources))
+    if (joined != json.loads(run(project, 1, exe, '--together', '--json', '--demo')) or
+            joined['issues'][0]['references'][0]['role'] != 'candidate'):
+        raise SystemExit('Missing cross-file location')
+    (project/'fixed.cj').write_text('main() { println(add(2, 3)) }',encoding='utf8')
+    fixed = json.loads(run(project, 0, exe, '--json', '--together', 'fixed.cj', sources[1]))
+    if fixed['status'] != 'compile_passed' or fixed['issues'] or fixed['executed']:
+        raise SystemExit('Unexpected combined result')
     print(f'PASS offline batch consumer: {len(names)} source files, clean build, results at lines 2 and 3, no overwrite.')

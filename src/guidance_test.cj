@@ -39,7 +39,8 @@ func guideKnownErrors(): Unit {
         "parse_expected_expression",
         "parse_expected_right_delimiter",
         "parse_expected_left_paren_after",
-        "sema_missing_entry"
+        "sema_missing_entry", "sema_redefinition_entry", "sema_overload_conflicts",
+        "package_multiple_package_declarations"
     ]
     for (code in codes) {
         let item = guidance(Diagnostic(code, "error", "original", "", "sample.cj", 1, 1))

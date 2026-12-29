@@ -80,6 +80,10 @@ def fresh_consumer(base, dependency):
     main.write_text(package + '\n\n' + fenced(guide, 'cangjie') + '\n', encoding='utf-8')
     require(compiled(project).strip() == fenced(guide, 'text'), 'Argument guide output does not match')
     print('PASS  argument guide with the same consumer dependency')
+    guide = (ROOT / 'docs/together.md').read_text(encoding='utf-8')
+    main.write_text(package + '\n\n' + fenced(guide, 'cangjie') + '\n', encoding='utf-8')
+    require(compiled(project).strip() == fenced(guide, 'text'), 'Together guide output does not match')
+    print('PASS  multi-file program in fresh consumer')
 
 
 def verify_arguments(output):

@@ -7,7 +7,7 @@ import {lstat,mkdtemp,readFile,realpath,rm,stat} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {previewArgument,previewChoices,previewReview,utf16Offsets} from '../editor.mjs';
 
-export const VERSION='0.13.0';
+export const VERSION='0.14.0';
 const MAX_BYTES=65536, MAX_REPLY=4*1024*1024;
 const invalid=()=>new Error('检查结果不完整，未提供改法。请重新检查或重新安装完整扩展。');
 const aborted=()=>Object.assign(new Error('已取消检查。'),{name:'AbortError'});
