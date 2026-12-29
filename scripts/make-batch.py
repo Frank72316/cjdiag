@@ -24,7 +24,7 @@ def contents():
     if manifest.count('cjdiag = { path = "../.." }') != 1:
         raise SystemExit('Unexpected dependency declaration')
     files = {'cjpm.toml': manifest.replace('path = "../.."', 'path = "./vendor/cjdiag"')}
-    for rel in ('README.md', 'src/main.cj', 'cjdiag-batch.exe.manifest',
+    for rel in ('README.md', 'src/main.cj', 'src/next_step.cj', 'cjdiag-batch.exe.manifest',
                 'samples/ok.cj', 'samples/count.cj', 'samples/add.cj'):
         files[rel] = text(EXAMPLE / rel)
     for name in ('LICENSE','cjpm.toml'):

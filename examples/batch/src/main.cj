@@ -38,8 +38,10 @@ private func checkOne(source: String): Item {
         }
         if (view.result.status == "compile_failed") {
             if (let Some(first) <- view.primary) {
-                let line = first.diagnostic.line
-                return Item("compile_failed", "第 ${line} 行  " + first.title, line)
+                if (first.diagnostic.severity == "error") {
+                    let line = if (first.span.isSome()) { first.diagnostic.line } else { 0 }
+                    return Item("compile_failed", failureNote(first, view.result.parseState == "complete"), line)
+                }
             }
             return Item("compile_failed", "编译失败，请单独查看编译器原文。", 0)
         }
@@ -59,14 +61,7 @@ private func label(name: String): String {
     if (!name.endsWith(".cj")) { return "输入文件" }
     try {
         let leaf = Path(name).fileName
-        if (leaf.size > 128) { return "输入文件" }
-        for (c in leaf.toRuneArray()) {
-            let n = UInt32(c)
-            if (n < 32 || (n >= 127 && n <= 159) || n == 0x061C || n == 0x200E || n == 0x200F ||
-                (n >= 0x2028 && n <= 0x202E) || (n >= 0x2066 && n <= 0x2069)) {
-                return "输入文件"
-            }
-        }
+        if (leaf.size > 128 || !displayable(leaf)) { return "输入文件" }
         return leaf
     } catch (_: Exception) { return "输入文件" }
 }
@@ -77,6 +72,7 @@ private func usage(): Unit {
     println("  cjdiag-batch a.cj b.cj")
     println("  cjdiag-batch --json a.cj b.cj")
     println("按传入顺序逐份编译，每次 1 到 8 份，只检查可信的独立单文件。")
+    println("普通模式给出首条错误和下一步。--json 只给出匿名统计与行号。")
     println("不运行、不改写。不合并工程。退出码 0 全部编译通过，1 有编译错误，2 有文件未完成检查。")
 }
 
@@ -119,7 +115,7 @@ main(args: Array<String>): Int64 {
             "\"items\":[" + String.join(rows.toArray(), delimiter: ",") + "]}")
     } else {
         println("编译通过 ${passed} 份，报错 ${failed} 份，未完成 ${uncheckedCount} 份。程序未运行，原件未修改。")
-        if (failed > 0) { println("按编号找到文件。单独用 cjdiag --review --ask --diff 查看可选改法。") }
+        if (failed > 0) { println("以上改法有待复编。需要逐份预览时，可使用 cjdiag --review --ask --diff。") }
     }
     if (uncheckedCount > 0) { return 2 }
     if (failed > 0) { return 1 }

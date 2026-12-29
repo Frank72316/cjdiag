@@ -52,6 +52,9 @@ with tempfile.TemporaryDirectory(prefix='batch-acceptance-') as tmp:
     if os.name == 'nt':
         shutil.copyfile(project / 'cjdiag-batch.exe.manifest', exe.with_suffix('.exe.manifest'))
     samples = ['samples/ok.cj','samples/count.cj','samples/add.cj']
+    text = run(project, 1, exe, *samples)
+    if 'three → 3' not in text or '第 2 个参数 b（Int64）' not in text:
+        raise SystemExit('Missing human next steps')
     demo = json.loads(run(project, 1, exe, '--json','--demo'))
     actual = json.loads(run(project, 1, exe, '--json', *samples))
     if actual != demo or (actual['passed'],actual['failed'],actual['unchecked'],actual['executed'])!=(1,2,0,False):

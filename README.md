@@ -21,7 +21,7 @@ python3 scripts/build-cli.py --out ../cjdiag-bin
 
 **要在自己的仓颉工程里查错？** 下面用 `cjdiag.compiler` 直接检查一段源码。已经有编译器 JSON 时，只需 `import cjdiag.*` 做[纯解析](docs/quickstart.md)，这条路径不会启动编译器。
 
-**想一次检查几份练习？** [批量检查示例](examples/batch)接收 1 至 8 份独立的 `.cj` 程序。按文件顺序给出第一条错误的行号和中文提示，或输出不含文件名与源码的 JSON。用 `python3 scripts/make-batch.py ../cjdiag-batch.zip` 可从本仓库生成不需要联网的独立工程。用户解压后只需仓颉 SDK，不必再安装 Python 或 Git。
+**想一次检查几份练习？** [批量检查示例](examples/batch)接收 1 至 8 份独立的 `.cj` 程序。按顺序显示每份的首条错误和下一步。遇到 `three` 会区分整数赋值、打印单词和引用变量。少传参数时可对照声明行和参数类型。也可以只输出不含文件名、源码与提示内容的 JSON。用 `python3 scripts/make-batch.py ../cjdiag-batch.zip` 可从本仓库生成不需要联网的独立工程。用户解压后只需仓颉 SDK，不必再安装 Python 或 Git。
 
 ## 第一次用，从空项目开始
 

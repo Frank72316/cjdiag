@@ -25,6 +25,14 @@ def check_batch(program, folder, version, manifest):
         return json.loads(run(rc, '--json', *args))
 
     inputs = {
+        "word.cj": "main() { println(three) }\n".encode('utf-8'),
+        "name.cj": "main() {\n    println(currentPoints)\n}\n".encode('utf-8'),
+        "bounds.cj": "main() {\n    let scores = [81, 94, 66]\n    println(scores[3])\n}\n".encode('utf-8'),
+        "rule.cj": "main() {\n    let balance: Int64 = -1\n    if (balance) { println(1) }\n}\n".encode('utf-8'),
+        "missing.cj": "func greet(friend: String): String { friend }\nmain() { println(greet()) }\n".encode('utf-8'),
+        "plural.cj": "func add(a: Int64, b: Int64): Int64 { a + b }\nmain() { println(add()) }\n".encode('utf-8'),
+        "punct.cj": "main() { println（\"hello\"） }\n".encode('utf-8'),
+        "latin.cj": "main() {\n    let ss = 5\n    println(SS)\n}\n".encode('utf-8'),
         '正常.cj': b'main() { println(5) }\n',
         'same name.cj': b'main() {\r\n    let count: Int64 = three\r\n    println(count)\r\n}\r\n',
         'bad.cj': b'\xff\xfe',
@@ -49,6 +57,21 @@ def check_batch(program, folder, version, manifest):
                         unchecked=0, items=[dict(index=1,status='compile_passed',firstErrorLine=0),
                         dict(index=2,status='compile_failed',firstErrorLine=2),
                         dict(index=3,status='compile_failed',firstErrorLine=3)]), 'demo')
+    detail = run(1, '--demo')
+    expect('three → 3' in detail and '对照第 1 行声明' in detail and 'add 的第 2 个参数 b（Int64）' in detail,
+           'missing explicit edit or parameter')
+    paths = ('word.cj','name.cj','bounds.cj','rule.cj','missing.cj','plural.cj','punct.cj','latin.cj')
+    text = run(1, *paths)
+    expect(all(marker in text for marker in ('输出数字 3 用 3', '输出文字 three 用 "three"', '若要读取变量',
+           '可用下标为 0 到 2', 'balance > 0', 'balance != 0', 'balance == 0', 'balance < 0',
+           'greet 的第 1 个参数 friend（String）', '对照第 1 行。核对函数声明', '（ → (', 'SS → ss')),
+           'contextual next steps')
+    expect('add 的第' not in text and 'currentPoints →' not in text, 'do not guess missing values or identifiers')
+    safe = run(1, '--json', *paths)
+    items = json.loads(safe)['items']
+    expect(all(set(x)=={'index','status','firstErrorLine'} for x in items) and len(items)==8 and
+           not any(s in safe for s in ('balance','currentPoints','friend','.cj','three','输出','Int64')),
+           'no hints or project content in summary')
     expect('正常.cj' in run(0, '正常.cj'), 'Unicode file name')
     expect('第 2 行' in run(1, '正常.cj', 'same name.cj'), 'line number')
     mixed = read(2, 'same name.cj', 'empty.cj', 'nested/same name.cj', 'absent.cj',
@@ -59,10 +82,11 @@ def check_batch(program, folder, version, manifest):
     expect([r['index'] for r in mixed['items']]==list(range(1,9)), 'ordinals')
     expect(all(x not in json.dumps(mixed) for x in ['secret','same name','DO_NOT_ECHO','three','.cj']), 'privacy')
     expect('\u202a' not in run(2, 'a\u202a.cj') and '\x9b' not in run(2, 'b\x9b.cj'), 'display controls')
+    expect('\u200b' not in run(2, 'a\u200b.cj') and '\u2066' not in run(2, 'b\u2066.cj'), 'invisible text suppressed')
     expect(read(2, 'directory.cj')['unchecked']==1, 'directory rejected')
     expect(read(2)['error']=='file_count' and read(2,*(['正常.cj']*9))['error']=='file_count','file limits')
     if os.name != 'nt':
         (stage / 'linked.cj').symlink_to(stage / '正常.cj')
         expect(read(2, 'linked.cj')['unchecked']==1, 'symlink rejected')
     expect(all((stage/k).read_bytes()==v for k,v in inputs.items()), 'original files cannot change')
-    print('PASS  batch: 1-8 independent files, Chinese and duplicate names, errors, privacy and unchanged inputs')
+    print('PASS  batch: 1-8 independent files, next steps for 10 failures, duplicate names, unchanged JSON and original files')

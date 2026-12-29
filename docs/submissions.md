@@ -107,3 +107,9 @@ cjdiag 提交 `370938a2e34ad98966a5ddb970fc96112645b056` 于 2026-12-29 北京�
 Doctor 提交 `36d43d86c0dd61679863cc93b7168504df3609a0` 于 2026-12-29 北京时间 21:27:36 接入 cjdiag 0.13.0，支持填写最后一个参数、预览差异和验证不符后回退重填。先推 GitCode，后同步 GitHub。北京时间 21:27:58 创建的 [Doctor 主检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52530706594)与[库接入检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52530706898)均已通过。21:28:01 核对四个 main、库与扩展标签及共同进度文件。未留存服务器精确上传完成时间。
 
 包含本节的提交增加批量检查示例、便携导出和回归检查。库接口和扩展的已发布版本保持不变。独立源码压缩包 `cjdiag-batch-0.1.0.zip` 的本次 SHA-256 为 `ab40cb195f7980a7fe9bdf26ef82a7fc45b76274cbe3b4d7eb84e198edd250ae`。生成时间写入 ZIP，重新打包的字节可能不同。
+
+cjdiag 提交 `6f28ef63ec18865c491961993f9dfdae9668d824` 于 2026-12-29 北京时间 21:44:22 增加独立的批量检查工程、离线导出与回归检查。先推送 GitCode 主仓，再同步 GitHub。两个 main 已核对。[21:44:46 创建的 Linux 检查](https://github.com/Frank72316/cjdiag/actions/runs/52533617692)通过。北京时间 21:52:43 创建附注标签 `batch-v0.1.0`，两端对象和指向均已核对。库仍为 `v0.13.0`，VS Code 扩展仍为 `vscode-v0.2.0`。精确上传完成时间未留存。
+
+Doctor 提交 `cbf770c8e0c011265f54f0d91f80a285b3ef07da` 于 2026-12-29 北京时间 22:08:44 增加多文件逐项编译、返回复查、匿名对照报告和选择性导出副本。先推送 GitCode 主仓，再同步 GitHub。两边 main 一致。22:09:04 创建的 [Doctor 检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52537916600)和[库接入检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52537916705)均通过。22:09:18 核对四个 main、库、扩展、批量示例标签及共同进度文件。精确上传完成时间未留存。
+
+包含本节的提交更新批量检查普通模式。给本次 SDK 1.0.5 使用的独立工程 `cjdiag-batch-0.2.0.zip` 的 SHA-256 为 `e8882deeae79072188bcea9c82efd2c535e39b29eae71d142277683d466036c8`。ZIP 保留导出时间，其他构建不保证逐字节一致。
