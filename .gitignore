@@ -10,3 +10,5 @@ cjpm.lock
 .idea/
 .vscode/
 .DS_Store
+*.vsix
+node_modules/

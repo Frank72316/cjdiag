@@ -1,0 +1,161 @@
+{
+  "name": "cjdiag",
+  "displayName": "cjdiag · 仓颉离线查错",
+  "description": "手动检查仓颉单文件，在问题面板读中文原因。选择改法、复编临时副本，核对差异后再使用。",
+  "version": "0.1.0",
+  "publisher": "cjdiag-team",
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://gitcode.com/A72316/cjdiag.git"
+  },
+  "homepage": "https://gitcode.com/A72316/cjdiag",
+  "bugs": {
+    "url": "https://gitcode.com/A72316/cjdiag/issues"
+  },
+  "categories": [
+    "Linters",
+    "Programming Languages"
+  ],
+  "keywords": [
+    "Cangjie",
+    "仓颉",
+    "cjdiag",
+    "cjc",
+    "offline"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "只编译你信任的本机源码。"
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "extensionKind": [
+    "workspace"
+  ],
+  "activationEvents": [],
+  "main": "./vscode/extension.cjs",
+  "contributes": {
+    "commands": [
+      {
+        "command": "cjdiag.check",
+        "title": "检查当前仓颉文件",
+        "category": "cjdiag",
+        "icon": "$(checklist)"
+      },
+      {
+        "command": "cjdiag.example",
+        "title": "打开示例并检查",
+        "category": "cjdiag",
+        "icon": "$(book)"
+      },
+      {
+        "command": "cjdiag.review",
+        "title": "查看诊断和可用操作",
+        "category": "cjdiag",
+        "icon": "$(list-unordered)"
+      },
+      {
+        "command": "cjdiag.copy",
+        "title": "打开修复后的新副本",
+        "category": "cjdiag",
+        "icon": "$(new-file)"
+      },
+      {
+        "command": "cjdiag.apply",
+        "title": "确认应用到原编辑框",
+        "category": "cjdiag",
+        "icon": "$(check)"
+      },
+      {
+        "command": "cjdiag.choose",
+        "title": "换一种改法",
+        "category": "cjdiag",
+        "icon": "$(list-selection)"
+      },
+      {
+        "command": "cjdiag.diff",
+        "title": "查看修复前后对比",
+        "category": "cjdiag",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "cjdiag.report",
+        "title": "打开本次检查说明",
+        "category": "cjdiag",
+        "icon": "$(note)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "cjdiag.check",
+          "when": "!isInDiffEditor && resourceScheme == file && resourceExtname == .cj || !isInDiffEditor && cjdiag.exampleActive",
+          "group": "navigation@8"
+        },
+        {
+          "command": "cjdiag.copy",
+          "when": "cjdiag.hasPreview && isInDiffEditor",
+          "group": "navigation@6"
+        },
+        {
+          "command": "cjdiag.review",
+          "when": "cjdiag.hasSession && isInDiffEditor",
+          "group": "navigation@7"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "cjdiag.check",
+          "when": "resourceScheme == file && resourceExtname == .cj || cjdiag.exampleActive",
+          "group": "1_modification@5"
+        },
+        {
+          "command": "cjdiag.review",
+          "when": "cjdiag.hasSession",
+          "group": "1_modification@6"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "cjdiag.review",
+          "when": "cjdiag.hasSession"
+        },
+        {
+          "command": "cjdiag.copy",
+          "when": "cjdiag.hasPreview"
+        },
+        {
+          "command": "cjdiag.apply",
+          "when": "cjdiag.hasPreview"
+        },
+        {
+          "command": "cjdiag.choose",
+          "when": "cjdiag.hasChoice"
+        },
+        {
+          "command": "cjdiag.diff",
+          "when": "cjdiag.hasPreview"
+        },
+        {
+          "command": "cjdiag.report",
+          "when": "cjdiag.hasSession"
+        }
+      ]
+    }
+  },
+  "files": [
+    "editor.mjs",
+    "vscode/*.cjs",
+    "vscode/*.mjs",
+    "runtime/**/*",
+    "README.md",
+    "LICENSE"
+  ]
+}

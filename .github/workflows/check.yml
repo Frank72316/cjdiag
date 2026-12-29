@@ -51,6 +51,6 @@ jobs:
         shell: bash
         run: |
           source "$RUNNER_TEMP/sdk/cangjie/envsetup.sh"
-          node --test adapters/editor.test.mjs
+          node --test adapters/editor.test.mjs adapters/vscode.test.mjs
           python3 scripts/check-layout.py --interop "$RUNNER_TEMP/layout-inputs.json" | tee -a "$GITHUB_STEP_SUMMARY"
           node scripts/check-editor.mjs "$RUNNER_TEMP/layout-inputs.json" | tee -a "$GITHUB_STEP_SUMMARY"

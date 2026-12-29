@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {previewChoices,previewReview} from '../adapters/editor.mjs';
+import {decode} from '../adapters/vscode/inspect.mjs';
 
 const data=JSON.parse(await readFile(process.argv[2],'utf8'));
 assert.equal(data.kind,'cjdiag-choice-editor-v1');
@@ -9,6 +10,7 @@ assert.ok(data.cases.length>0);
 let verified=0;
 for(const {case:name,source,paused,answers} of data.cases){
   const menu=previewChoices(source,source,paused);
+  assert.deepEqual(decode(source,null,1,paused).menu,menu,name);
   assert.deepEqual(menu?.choices.map(c=>c.kind),Object.keys(answers),name);
   assert.equal(previewReview(source,source,paused),null,name);
   assert.equal(previewChoices(source,source+' ',paused),null,name);
@@ -22,6 +24,8 @@ for(const {case:name,source,paused,answers} of data.cases){
     assert.equal(previewReview(source,source,report,kind+'?'),null,name);
     assert.equal(previewReview(source+' ',source,report,kind),null,name);
     assert.equal(previewReview(source,source,report,kind)?.changed,expected,name);
+    assert.equal(decode(source,kind,1,report).preview.changed,expected,name);
+    assert.throws(()=>decode(source,null,1,report));
     assert.equal(previewChoices(source,source,report),null,name);
     verified++;
   }

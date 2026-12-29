@@ -1,6 +1,10 @@
-# 在网页或编辑器中预览一个改法
+# 网页和编辑器接入
 
-已有仓颉应用的 `Analysis.toJson()` 时，可直接复制 [editor.mjs](editor.mjs)。这个小文件只做坐标换算和单处文本预览，兼容浏览器与 Node.js，不需要 npm 安装。仓颉代码直接用 `EditSuggestion.applyTo` 即可。仓颉包继续使用 v0.10.0。这个额外的 JavaScript 示例随主分支提供，不在该版本的历史源码压缩包中。
+**直接使用 VS Code**　查看[离线扩展](vscode/README.md)和[构建说明](../docs/vscode.md)。该扩展实际使用下面的适配器，把命令行结果映射到问题面板和只读对比页。
+
+## 在网页或编辑器中预览一个改法
+
+已有仓颉应用的 `Analysis.toJson()` 时，可直接复制 [editor.mjs](editor.mjs)。这个小文件处理坐标换算、单处与多轮预览及用户选择，兼容浏览器与 Node.js，不需要 npm 安装。仓颉代码直接用 `EditSuggestion.applyTo` 即可。以下接口对应 cjdiag v0.12.0。
 
 ## 把建议用在正确的副本上
 
@@ -10,7 +14,7 @@
 import { previewSuggestion } from './editor.mjs'
 
 function preview(report, original, current) {
-  if (report.schemaVersion !== 1 || report.libraryVersion !== '0.10.0' ||
+  if (report.schemaVersion !== 1 || report.libraryVersion !== '0.12.0' ||
       report.status !== 'compile_failed' || report.parseState !== 'complete') return null
   const issue = report.issues.find(x => x.severity === 'error')
   const edit = issue?.suggestion
