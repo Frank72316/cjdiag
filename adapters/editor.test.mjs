@@ -1,10 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {utf16Offsets,previewSuggestion,previewPlan,previewReview} from './editor.mjs';
+import {utf16Offsets,previewSuggestion,previewPlan,previewReview,previewChoices} from './editor.mjs';
 
 
 function result(issues=[]) {
-  return {schemaVersion:1, libraryVersion:'0.11.0', issues, diagnosticCount:issues.length,
+  return {schemaVersion:1, libraryVersion:'0.12.0', issues, diagnosticCount:issues.length,
     exitCode:issues.length?1:0, status:issues.length?'compile_failed':'compile_passed',
     parseState:issues.length?'complete':'empty'};
 }
@@ -93,5 +93,39 @@ test('invalid, split and out-of-bounds coordinates fail closed',()=>{
   for(const bad of ['\uD800','\uDC00','\0',[],null,3]){
     assert.equal(utf16Offsets(bad,range(0,0,0)),null);
     assert.equal(previewSuggestion(sample,sample,{...colon,after:bad}),null);
+  }
+});
+
+test('an explicit key belongs to exactly one paused report and one verified choice',()=>{
+  const source='println(three)';
+  const base={range:range(0,8,13),before:'three',reason:'meaning',title:'choice'};
+  const opts=[{...base,kind:'print_number',after:'3'},{...base,kind:'print_text',after:'"three"'}];
+  const part={severity:'error',code:'sema_undeclared_identifier',range:range(0,8,9),
+    identifier:'three',suggestion:null,choices:opts};
+  const view=result([part]);
+  const paused={schemaVersion:1,mode:'review',executed:false,maxRounds:3,state:'needs_input',
+    appliedCount:0,rounds:[],original:view};
+  assert.equal(previewPlan(source,source,view),null);
+  assert.equal(previewReview(source,source,paused),null);
+  assert.equal(previewChoices(source,' '+source,paused),null);
+  const menu=previewChoices(source,source,paused);
+  assert.deepEqual(menu.choices.map(o=>o.kind),['print_number','print_text']);
+  assert.equal(Object.hasOwn(menu,'changed'),false);
+  const finished={...paused,state:'verified',appliedCount:1,
+    rounds:[{appliedCount:1,selected:'print_number',verification:result()}]};
+  assert.equal(previewChoices(source,source,finished),null);
+  assert.equal(previewReview(source,source,finished),null);
+  assert.equal(previewReview(source,source,finished,'print_text'),null);
+  assert.equal(previewReview(source,source+' ',finished,'print_number'),null);
+  assert.equal(previewReview(source,source,finished,'print_number').changed,'println(3)');
+  assert.equal(previewReview('Ax','Ax',complete(),'print_text'),null);
+  for(const mutate of [
+    i=>i.choices[0].after='99',i=>i.choices[1].kind='other',i=>i.choices.push(i.choices[0]),
+    i=>i.choices[0].range=range(0,4,9),i=>i.identifier='one',i=>i.suggestion=i.choices[0],
+    i=>i.range=range(0,7,9),i=>i.choices[0].after='3 + call()',i=>i.choices[0]=null
+  ]){
+    const tampered=structuredClone(paused);
+    mutate(tampered.original.issues[0]);
+    assert.equal(previewChoices(source,source,tampered),null);
   }
 });

@@ -82,3 +82,7 @@ let proposals = editorCodeActions(source, view, "file:///project/main.cj", 7)
 每条 `quickfix` 包含一个 [WorkspaceEdit](https://github.com/microsoft/language-server-protocol/blob/gh-pages/_specifications/lsp/3.17/types/workspaceEdit.md)，其中 `documentChanges` 有一个带版本的 [TextDocumentEdit](https://github.com/microsoft/language-server-protocol/blob/gh-pages/_specifications/lsp/3.17/types/textDocumentEdit.md)。范围使用 UTF-16，插入的起止位置相同。操作只包含文本修改，不包含命令。相同改动只列一次。诊断不完整、没有建议、传入不同正文时返回空数组。
 
 客户端需支持上述格式，并在应用前复核版本和源码。选择一条后应重新编译。若要一起试改多处，请先调用[修改计划](plan.md)检查冲突。该示例演示如何产生数据，未包含语言服务器或编辑器扩展。
+
+## 由用户明确选择
+
+`editorChoiceActions(source, view, uri, version)` 只提供可选意图。它与普通的 `editorCodeActions` 分开，返回的每个选项只包含一项带文件版本的编辑，不标记首选。不要执行全部修复或默认选中第一项。使用者应能随时取消。例如 `println(three)` 可显示数字或显示单词，也可以回去检查变量声明。[可运行的选择示例](choices.md)

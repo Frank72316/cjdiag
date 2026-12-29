@@ -5,7 +5,11 @@ import std.collection.*
 /** One issue from the selected file. Its source line is available only for valid coordinates. */
 public class Issue {
     Issue(public let diagnostic: Diagnostic, public let advice: Guidance, public let span: ?SourceRange,
-          public let identifier: String, public let clues: Array<SourceClue>, public let suggestion: ?EditSuggestion) {}
+          public let identifier: String, public let clues: Array<SourceClue>, public let suggestion: ?EditSuggestion,
+          private let offers!: Array<EditSuggestion> = []) {}
+
+    /** Optional alternatives only. Never selected by automatic planning. */
+    public prop choices: Array<EditSuggestion> { get() { offers.clone() } }
 
     /** A specific heading when the source supports a proposed edit. */
     public prop title: String {
@@ -128,7 +132,10 @@ public class OfflineAnalyzer {
                 planner.plan(at, d, name, clues)
             } else { None }
             let advice = if (suggestion.isNone()) { context.adviceAt(at, d, name, clues) } else { guidance(d) }
-            issues.add(Issue(d, advice, spans[issues.size], name, clues, suggestion))
+            let options: Array<EditSuggestion> = if (allowFix && result.diagnostics.size == 1 && suggestion.isNone()) {
+                planner.choices(at, d, name, clues, spans[issues.size])
+            } else { [] }
+            issues.add(Issue(d, advice, spans[issues.size], name, clues, suggestion, offers: options))
         }
         Analysis(result, issues.toArray(), report, editorDiagnostics(positions, file, result))
     }

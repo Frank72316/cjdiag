@@ -5,7 +5,8 @@ import std.collection.*
 
 /** All plan positions refer to this round's input, never a later revision. */
 public class ReviewRound {
-    ReviewRound(public let plan: RepairPlan, public let result: Analysis, private let input: String) {}
+    ReviewRound(public let plan: RepairPlan, public let result: Analysis, private let input: String,
+                public let selected!: String = "") {}
 
     /** Includes the original and new lines. Display locally only. */
     public func preview(): Array<LineChange> { plan.preview(input) }
@@ -22,6 +23,36 @@ public class RepairReview {
 
     public prop rounds: Array<ReviewRound> { get() { history.clone() } }
 
+    /** Offers on the last snapshot. None are included in ordinary repair plans. */
+    public prop choices: Array<EditSuggestion> {
+        get() {
+            if (state != "needs_input" || history.size >= maxRounds || applied >= 8 || last.issues.size != 1 ||
+                (!history.isEmpty() && !history[history.size - 1].selected.isEmpty())) { return [] }
+            last.issues[0].choices
+        }
+    }
+
+    /**
+     * Compile one explicitly chosen alternative on the paused copy. Never
+     * execute it or write the source. Stale input and unknown keys return
+     * None without starting a compiler. Limits include this final step.
+     */
+    public func choose(source: String, kind: String): ?RepairReview {
+        if (source != snapshot || choices.isEmpty()) { return None }
+        let plan = planChoice(last, candidate, kind) ?? return None
+        let next = plan.applyTo(candidate) ?? return None
+        if (next == snapshot || next == candidate) { return None }
+        let checked = checkSource(next).original
+        let steps = ArrayList<ReviewRound>()
+        for (step in history) { steps.add(step) }
+        steps.add(ReviewRound(plan, checked, candidate, selected: kind))
+        let status = if (checked.result.status == "tool_error") { "tool_error" }
+            else if (checked.result.parseState == "partial") { "incomplete" }
+            else if (checked.result.status == "compile_passed") { "verified" }
+            else { "needs_input" }
+        RepairReview(original, checked, status, applied + 1, maxRounds, steps.toArray(), snapshot, next)
+    }
+
     public func verifiedCopy(source: String): ?String {
         if (state != "verified" || snapshot != source || history.isEmpty()) { return None }
         Some(candidate)
@@ -31,7 +62,8 @@ public class RepairReview {
     public func toJson(): String {
         let rows = ArrayList<String>()
         for (step in history) {
-            rows.add("{\"appliedCount\":${step.plan.edits.size},\"verification\":" + step.result.toJson() + "}")
+            let selected = if (step.selected.isEmpty()) { "" } else { "\"selected\":\"${step.selected}\"," }
+            rows.add("{" + selected + "\"appliedCount\":${step.plan.edits.size},\"verification\":" + step.result.toJson() + "}")
         }
         "{\"schemaVersion\":1,\"mode\":\"review\",\"executed\":false,\"maxRounds\":${maxRounds}," +
             "\"appliedCount\":${applied},\"state\":\"${state}\",\"original\":" + original.toJson() +
@@ -53,6 +85,7 @@ public class RepairReview {
                 case _ => "没有可靠的编译结果"
             }
             rows.add("\n第 ${i + 1} 轮  ·  " + next)
+            if (!step.selected.isEmpty()) { rows.add("已按你的选择复编  " + step.selected) }
             for (edit in step.plan.edits) {
                 let action = if (edit.kind == "input_symbol" && edit.after == " ") {
                     "全角空格 → 普通空格"
@@ -78,6 +111,14 @@ public class RepairReview {
                 case "needs_input" => "需要你判断原意，暂时没有可继续试改的建议。"
                 case _ => "无法确认后续改法，本次复查已停止。"
             })
+        }
+        let offers = choices
+        if (!offers.isEmpty()) {
+            rows.add("\n请按原意选择。也可以保留原文，自己修改。")
+            for (offer in offers) {
+                rows.add("  " + offer.kind + "  " + brief(offer.title) + "  ·  " + brief(offer.before) +
+                    " → " + brief(offer.after) + "  " + brief(offer.reason))
+            }
         }
         rows.add("原文件未改写，程序未运行。")
         String.join(rows.toArray(), delimiter: "\n")

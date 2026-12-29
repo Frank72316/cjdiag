@@ -48,7 +48,7 @@ class SourceClues {
             if (d.file != file || d.severity != "error") { continue }
             if (d.code == "sema_undeclared_identifier") { names = true }
             if (d.code == "sema_invalid_binary_expr" || d.code == "sema_invalid_loop_control" ||
-                d.code == "parse_expected_right_delimiter" ||
+                d.code == "parse_expected_right_delimiter" || d.code == "chir_idx_out_of_bounds" ||
                 d.code == "parse_expected_one_of_identifier_or_pattern" || d.code == "sema_need_named_argument" ||
                 d.code == "parse_expected_left_paren_after" ||
                 d.code == "sema_redefinition" || d.code == "sema_undeclared_type_name" || d.code == "sema_wrong_number_of_arguments" ||

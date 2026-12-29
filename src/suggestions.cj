@@ -470,6 +470,38 @@ class EditPlanner {
         None
     }
 
+    func choices(i: Int64, d: Diagnostic, name: String, clues: Array<SourceClue>,
+                 span: ?SourceRange): Array<EditSuggestion> {
+        let mark = span ?? return []
+        if (!context.enabled || i < 0 || !t.isName(i) || !clues.isEmpty() || d.severity != "error" ||
+            mark.start.byteOffset != t.items[i].start || mark.end.line != mark.start.line ||
+            t.word(i).size > 48 || t.word(i - 1) == ".") { return [] }
+        if (!mark.fromHint) {
+            // cjc sometimes highlights only the first byte of a multi-byte name.
+            // Require both the exact identifier message and this one-byte hint.
+            let h = d.hintRange ?? return []
+            if (name.isEmpty() || name[0] < 128 || h.beginFile != d.file || h.endFile != d.file ||
+                h.beginLine != d.line || h.endLine != d.line || h.beginColumn != d.column ||
+                h.endColumn != d.column + 1) { return [] }
+        }
+        let menu = IntentMenu(source, positions, t)
+        if (d.code == "chir_idx_out_of_bounds") { return menu.arrayIndex(i, arrayLength(i), d, mark) }
+        if (t.word(i - 1) != "(" || t.word(i + 1) != ")" || t.items[i - 1].pair != i + 1 ||
+            t.word(i - 3) == "." || mark.end.byteOffset > t.items[i].end) { return [] }
+        let caller = t.word(i - 2)
+        if (d.code == "sema_undeclared_identifier" && !name.isEmpty() && name == t.word(i) &&
+            ["println", "print"].contains(caller) && !hasDeclaration(caller) && !hasDeclaration(name) &&
+            !context.hasSimilarBinding(i, name)) {
+            for (token in t.items) { if (token.value == "import") { return [] } }
+            return menu.output(i)
+        }
+        if (d.code == "sema_mismatched_types" && d.message == "mismatched types" &&
+            d.hint == "expected 'Bool', found 'Int64'" && caller == "if" && t.word(i + 2) == "{") {
+            return menu.condition(i)
+        }
+        []
+    }
+
     func plan(i: Int64, d: Diagnostic, name: String, clues: Array<SourceClue>): ?EditSuggestion {
         if (!context.enabled || i < 0 || d.severity != "error") { return None }
         if (["sema_invalid_access_control", "sema_undeclared_identifier", "sema_no_match_operator_function_call"].contains(d.code)) {

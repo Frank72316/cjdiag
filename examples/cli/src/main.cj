@@ -11,6 +11,7 @@ private func usage(): Unit {
     println("  cjdiag --verify main.cj     另编译一份采用首条建议的副本")
     println("  cjdiag --verify-all main.cj 核对最多 8 处互不冲突的建议，合成一份副本编译")
     println("  cjdiag --review main.cj     逐轮复查后续错误，最多 3 轮、合计 8 处，不运行程序")
+    println("  cjdiag --review --choose=选项名 main.cj   明确选择一次，原文件不变")
     println("  cjdiag --diff --verify-all main.cj  额外显示改动行，可能含有私密内容")
     println("  cjdiag --json main.cj       输出结构化诊断，可与 --verify 合用")
     println("  cjdiag --stdin              从标准输入读取 UTF-8 源码")
@@ -96,7 +97,15 @@ main(args: Array<String>): Int64 {
     let pipe = args.contains("--stdin")
     if (demo && pipe) { return failure(machine, "请选择一项输入，文件、--stdin 或 --demo。") }
     var file = ""
+    var choice = ""
     for (arg in args) {
+        if (arg.startsWith("--choose=")) {
+            if (!review || !choice.isEmpty() || arg.size <= 9 || arg.size > 48) {
+                return failure(machine, "仅在 --review 下使用一次 --choose=选项名。")
+            }
+            choice = arg[9..arg.size]
+            continue
+        }
         if (["--json", "--review", "--verify", "--verify-all", "--diff", "--demo", "--stdin"].contains(arg)) { continue }
         if (demo || pipe || arg.startsWith("-") || !arg.endsWith(".cj") || !file.isEmpty()) {
             return failure(machine, "请传入一个 .cj 文件。使用 --help 查看用法。")
@@ -117,10 +126,20 @@ main(args: Array<String>): Int64 {
     }
     try {
         if (review) {
-            let result = reviewSource(source)
+            var result = reviewSource(source)
+            if (!choice.isEmpty()) {
+                if (let Some(next) <- result.choose(source, choice)) {
+                    result = next
+                } else {
+                    return failure(machine, "当前代码没有这项选择。去掉 --choose 后重新检查。")
+                }
+            }
             if (machine) { println(result.toJson()) } else {
                 println("cjdiag ${cjdiagVersion()}  ·  逐轮复查")
                 println(result.toText(diff: diff))
+                if (!result.choices.isEmpty()) {
+                    println("在 --review 后加 --choose=选项名 可试编译一种改法。")
+                }
             }
             if (result.state == "tool_error") { return 2 }
             return if (result.state == "already_passed") { 0 } else { 1 }

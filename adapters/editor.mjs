@@ -85,19 +85,73 @@ export function previewPlan(snapshot,current,view) {
   return changed!==snapshot && small(changed) ? {changes,changed} : null;
 }
 
-/** Reconstruct only a finished --review --json from a trusted invocation.
- *  Intermediate coordinates always refer to that round's own input. */
-export function previewReview(snapshot,current,report) {
+// An offer is never a default edit. Bind the exact option and the exact
+// snapshot independently of the selection echoed by the compiler adapter.
+const numberWords=['zero','one','two','three','four','five','six','seven','eight','nine','ten',
+  'eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen','twenty'];
+const operators={if_positive:' > 0',if_nonzero:' != 0',if_zero:' == 0',if_negative:' < 0'};
+function allowed(issue,choice) {
+  const {kind,before,after}=choice;
+  if (issue.code==='chir_idx_out_of_bounds') {
+    return /^index_[0-5]$/.test(kind) && /^-?[0-9]{1,18}$/.test(before) && after===kind.slice(6);
+  }
+  if (!/^[\p{L}_][\p{L}\p{N}_]*$/u.test(before)) return false;
+  if (issue.code==='sema_mismatched_types') return Object.hasOwn(operators,kind) && after===before+operators[kind];
+  if (issue.code!=='sema_undeclared_identifier' || issue.identifier!==before) return false;
+  if (kind==='print_text') return after==='"'+before+'"';
+  if (kind==='print_bool') return ['TRUE','FALSE','True','False'].includes(before) && after===before.toLowerCase();
+  const n=Math.max(numberWords.indexOf(before),Array.from('零一二三四五六七八九十').indexOf(before));
+  return kind==='print_number' && n>=0 && String(n)===after;
+}
+
+function menu(text,view) {
+  if (!analysis(view,false) || view.issues.length!==1) return null;
+  const issue=view.issues[0];
+  if (issue.suggestion!==null || !Array.isArray(issue.choices) ||
+      !issue.choices.length || issue.choices.length>6) return null;
+  const origin=utf16Offsets(text,issue.range);
+  if (!origin) return null;
+  const options=[];
+  for (const c of issue.choices) {
+    if (!c || typeof c.kind!=='string' || !small(c.before) || !small(c.after) ||
+        !small(c.title) || !small(c.reason) || !allowed(issue,c) ||
+        options.some(x=>x.kind===c.kind || x.after===c.after)) return null;
+    const edit=previewSuggestion(text,text,c);
+    if (!edit || !small(edit.changed)) return null;
+    if (c.kind.startsWith('index_')) {
+      if (origin.start>=edit.start || origin.end<=edit.end ||
+          !text.slice(origin.start,edit.start).trimEnd().endsWith('[') ||
+          text.slice(edit.end,origin.end).trim()!==']') return null;
+    } else if (origin.start!==edit.start || origin.end>edit.end) return null;
+    if (options.length && (edit.start!==options[0].start || edit.end!==options[0].end)) return null;
+    const {start,end,before,after}=edit;
+    options.push({kind:c.kind,title:c.title,reason:c.reason,start,end,before,after});
+  }
+  return options;
+}
+
+function walkReview(snapshot,current,report,paused,selected) {
   if (snapshot!==current || !small(snapshot) || report?.schemaVersion!==1 ||
-      report.mode!=='review' || report.executed!==false || report.state!=='verified' ||
-      !index(report.maxRounds) || report.maxRounds>3 || !Array.isArray(report.rounds) ||
-      !report.rounds.length || report.rounds.length>report.maxRounds ||
+      report.mode!=='review' || report.executed!==false || report.state!==(paused?'needs_input':'verified') ||
+      !index(report.maxRounds) || !report.maxRounds || report.maxRounds>3 || !Array.isArray(report.rounds) ||
+      (!paused && !report.rounds.length) || report.rounds.length>report.maxRounds ||
       !index(report.appliedCount) || report.appliedCount>8) return null;
   const seen=new Set([snapshot]),rounds=[];
-  let changed=snapshot, view=report.original, count=0;
+  let changed=snapshot,view=report.original,count=0,chosen=false;
   for (const step of report.rounds) {
-    const plan=previewPlan(changed,changed,view);
-    if (!plan || seen.has(plan.changed) || plan.changes.length!==step?.appliedCount ||
+    if (!step || typeof step!=='object') return null;
+    let plan;
+    if (Object.hasOwn(step,'selected')) {
+      if (paused || !selected || step.selected!==selected || rounds.length+1!==report.rounds.length) return null;
+      const option=menu(changed,view)?.find(c=>c.kind===selected);
+      if (!option) return null;
+      const {start,end,before,after}=option;
+      plan={changes:[{start,end,before,after}],changed:changed.slice(0,start)+after+changed.slice(end)};
+      chosen=true;
+    } else {
+      plan=previewPlan(changed,changed,view);
+    }
+    if (!plan || seen.has(plan.changed) || plan.changes.length!==step.appliedCount ||
         step.verification?.libraryVersion!==view.libraryVersion) return null;
     count+=plan.changes.length;
     if (count>8) return null;
@@ -106,5 +160,23 @@ export function previewReview(snapshot,current,report) {
     seen.add(changed);
     view=step.verification;
   }
-  return count===report.appliedCount && analysis(view,true) ? {rounds,changed} : null;
+  if (count!==report.appliedCount || (selected!==null)!==chosen) return null;
+  if (paused) {
+    if (count>=8 || rounds.length>=report.maxRounds) return null;
+    const choices=menu(changed,view);
+    return choices ? {rounds,choices} : null;
+  }
+  return analysis(view,true) ? {rounds,changed} : null;
+}
+
+/** Display options from a paused review without selecting any of them.
+ *  Ranges refer to the last temporary copy, never the original editor. */
+export function previewChoices(snapshot,current,report) {
+  return walkReview(snapshot,current,report,true,null);
+}
+
+/** Reconstruct a verified report from a trusted invocation. If the user
+ *  chose a meaning, pass their saved key, never a value read from the report. */
+export function previewReview(snapshot,current,report,selected=null) {
+  return walkReview(snapshot,current,report,false,selected);
 }

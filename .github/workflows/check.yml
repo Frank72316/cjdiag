@@ -41,6 +41,12 @@ jobs:
           source "$RUNNER_TEMP/sdk/cangjie/envsetup.sh"
           python3 scripts/check-review.py --editor "$RUNNER_TEMP/review-inputs.json" | tee -a "$GITHUB_STEP_SUMMARY"
           node scripts/check-review-editor.mjs "$RUNNER_TEMP/review-inputs.json" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Check user-selected alternatives and reject unselected results
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/sdk/cangjie/envsetup.sh"
+          python3 scripts/check-choices.py --editor "$RUNNER_TEMP/choice-inputs.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/check-choice-editor.mjs "$RUNNER_TEMP/choice-inputs.json" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Check editor coordinates with alternate source layouts
         shell: bash
         run: |

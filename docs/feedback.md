@@ -44,3 +44,7 @@
 ## 0.11.0 的扩展
 
 原有 `Analysis` 结构保持不变。新增可选的建议种类 `input_symbol`、`string_quotes`、`string_join` 和 `array_count`，具体边界见[建议说明](clues.md)。多轮结果是[单独的 review 结构](review.md)，每个 `verification` 仍是一份 `Analysis`。
+
+## 0.12.0 的可选改法
+
+当一条确定位置的报错有多种合理意图时，`issues[i].suggestion` 保持 `null`。可选字段 `issues[i].choices` 使用与建议相同的范围、原文和修改后文本，并用 `kind` 区分含义，条目互斥。没有选择时省略此字段。所有默认预览和合并规则继续忽略这些条目。参见[用户选定与复编](choices.md)。

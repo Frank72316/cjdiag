@@ -106,6 +106,19 @@ private func editorPosition(p: SourcePosition): String {
  * is read from the diagnostic stream. No action is marked preferred.
  */
 public func editorCodeActions(source: String, view: Analysis, uri: String, version: Int64): String {
+    editorActions(source, view, uri, version, false)
+}
+
+/**
+ * Opt-in menu of mutually exclusive choices. Show these separately from
+ * fixes. A host must never select a default or combine multiple choices.
+ */
+public func editorChoiceActions(source: String, view: Analysis, uri: String, version: Int64): String {
+    if (view.issues.size != 1 || view.result.diagnostics.size != 1) { return "[]" }
+    editorActions(source, view, uri, version, true)
+}
+
+private func editorActions(source: String, view: Analysis, uri: String, version: Int64, explicit: Bool): String {
     if (view.result.status != "compile_failed" || view.result.parseState != "complete" ||
         version < 0 || version > 2147483647 || !uri.startsWith("file:///") || uri.size <= 8 || uri.size > 4096 ||
         source.size > 65536 || view.issues.size > 64) { return "[]" }
@@ -116,7 +129,10 @@ public func editorCodeActions(source: String, view: Analysis, uri: String, versi
     let items = ArrayList<String>()
     let document = "{\"uri\":" + jsonString(uri) + ",\"version\":${version}}"
     for (issue in view.issues) {
-        if (let Some(change) <- issue.suggestion) {
+        let edits: Array<EditSuggestion> = if (explicit) { issue.choices }
+            else if (let Some(change) <- issue.suggestion) { [change] }
+            else { [] }
+        for (change in edits) {
             if (!change.matches(source)) { return "[]" }
             let span = "{\"start\":" + editorPosition(change.start) + ",\"end\":" + editorPosition(change.end) + "}"
             let replacement = "{\"range\":" + span + ",\"newText\":" + jsonString(change.after) + "}"
@@ -125,7 +141,8 @@ public func editorCodeActions(source: String, view: Analysis, uri: String, versi
             let action = if (change.before.isEmpty()) { "补上 " + change.after.trimAscii() } else {
                 change.before + " → " + change.after
             }
-            let title = "cjdiag · " + location + "  " + oneLine(action)
+            let label = if (explicit) { oneLine(change.title) + "  ·  " } else { "" }
+            let title = "cjdiag · " + location + "  " + label + oneLine(action)
             items.add("{\"title\":" + jsonString(title) + ",\"kind\":\"quickfix\",\"edit\":{\"documentChanges\":[" +
                 "{\"textDocument\":" + document + ",\"edits\":[" + replacement + "]}]}}")
         }

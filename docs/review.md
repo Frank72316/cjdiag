@@ -47,7 +47,7 @@ main() {
 | --- | --- |
 | `already_passed` | 原件已编译通过。没有改动。 |
 | `verified` | 至少一轮修改后，最后一份副本编译通过。仍须人工核对意图。 |
-| `needs_input` | 没有可安全继续的建议。例如 `println（three）` 改好括号后，要由作者判断是数字、文字还是变量。看 `last.primary`。 |
+| `needs_input` | 没有可安全继续的建议。例如 `println（three）` 改好括号后，要由作者判断是数字、文字还是变量。看 `last.primary`。若 `choices` 有内容，可[选择一项复编](choices.md)。 |
 | `overlap`、`stale`、`cycle` | 修改冲突、源码不符或回到已经检查过的版本。 |
 | `round_limit`、`limit_exceeded`、`too_large` | 达到轮数、总编辑数或 64 KiB 大小限制。请分步核对。 |
 | `incomplete`、`tool_error` | 编译器输出不完整或状态无法确认。检查 SDK 后再试。 |

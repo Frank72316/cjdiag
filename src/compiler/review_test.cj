@@ -57,3 +57,28 @@ func toolFailureCannotBecomeAReviewSuccess(): Unit {
     @Expect(result.rounds.size, 1)
     @Expect(result.verifiedCopy(source).isNone())
 }
+
+@Test
+func explicitChoicesAreBoundToThePausedSnapshotAndRoundBudget(): Unit {
+    let source = "main() { println（three） }"
+    let check = reviewSource(source)
+    @Expect(check.state, "needs_input")
+    @Expect(check.choices.size, 2)
+    @Expect(check.verifiedCopy(source).isNone())
+    @Expect(check.choose(source, "if_zero").isNone())
+    @Expect(check.choose(" " + source, "print_text").isNone())
+    let verified = check.choose(source, "print_text").getOrThrow()
+    @Expect(verified.state, "verified")
+    @Expect(verified.applied, 3)
+    @Expect(verified.rounds.size, 2)
+    @Expect(verified.rounds[1].selected, "print_text")
+    @Expect(verified.verifiedCopy(source).getOrThrow(), "main() { println(\"three\") }")
+    @Expect(verified.verifiedCopy(source + " ").isNone())
+    @Expect(verified.choices.isEmpty())
+    @Expect(verified.choose(source, "print_number").isNone())
+    @Expect(verified.toJson().contains("\"selected\":\"print_text\""))
+    @Expect(!verified.toJson().contains("main()"))
+    let short = reviewSource(source, maxRounds: 1)
+    @Expect(short.choices.isEmpty())
+    @Expect(short.choose(source, "print_number").isNone())
+}

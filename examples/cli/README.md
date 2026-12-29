@@ -2,6 +2,8 @@
 
 这是 [cjdiag.compiler](../../docs/compiler.md) 的独立命令行示例。它会在临时目录启动你指定的 SDK 编译器。纯解析入口 `cjdiag.diagnose` 无需调用编译器。只检查自己信任的单文件程序。不能用它代替运行陌生代码所需的隔离环境。
 
+遇到 `println(three)` 时，先运行 `cjdiag --review word.cj` 查看选择。要显示单词时再运行 `cjdiag --review --choose=print_text --diff word.cj`。用户没有选择时，工具保留原文。仅接受本次提供的一项。[更多例子](../../docs/choices.md)
+
 ## 在 Windows 上第一次使用
 
 安装并配置仓颉 SDK 1.0.5，确认 `cjc --version` 输出 `1.0.5`，`CANGJIE_HOME` 指向 SDK 根目录。下载并解压项目源码，在仓库根目录的 PowerShell 中执行以下命令。请选尚不存在的输出文件夹。

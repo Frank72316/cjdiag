@@ -60,3 +60,23 @@ if (verified) showDiff(editorText, verified.changed);
 ```
 
 `analysis` 取自受信任的 `Analysis.toJson()`，`reviewReport` 取自 `--review --json`。使用前还需确认是同一文件、同一版本和同一次请求。第一个接口合并同一轮的建议，返回 `{changes,changed}`，**不能证明复编成功**。第二个只重建最后编译通过的整条链，返回 `{rounds,changed}`。不满足条件都返回 `null`，均不写入文件。范围换算和状态检查不能鉴别来源，也不能验证程序输出。见[逐轮说明](../docs/review.md)。
+
+## 在最后一轮让用户选一次
+
+对可信 `--review --json` 的结果，调用 `previewChoices(snapshot,current,report)`。它只允许在编辑框仍是最初的快照、复查因需要判断原意而暂停、还剩至少一轮和一处改动额度时列出选项。每项有 `kind`、`title`、`reason`、`before` 和 `after`。其中的坐标对应最后一轮临时副本。
+
+```js
+import {previewChoices, previewReview} from './editor.mjs';
+
+const menu = previewChoices(snapshot, editor.getText(), paused);
+if (menu) {
+  const key = await askUser(menu.choices); // 取消时返回 null
+  if (menu.choices.some(item => item.kind === key) && editor.getText() === snapshot) {
+    const checked = await reviewWithChoice(snapshot, key);
+    const preview = previewReview(snapshot, editor.getText(), checked, key);
+    if (preview) showDiff(snapshot, preview.changed);
+  }
+}
+```
+
+这里的 `editor`、`askUser`、`reviewWithChoice` 和 `showDiff` 由宿主提供。`reviewWithChoice` 将固定的 `--review --stdin --json` 和单独的 `--choose=选项名` 参数传给本地受信任程序，通过标准输入传入最初快照，不拼接 shell 命令。宿主还应绑定文档 URI、版本和请求序号。最后校验使用自己保存的用户选择，不能把结果中的 `selected` 直接当成授权。仅用于显示差异，保存或运行仍应另外确认。

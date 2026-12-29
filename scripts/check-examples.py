@@ -63,6 +63,20 @@ def fresh_consumer(base, dependency):
     require('verified 2/3' in check and 'stale=true' in check and 'var count: Int64 = 3' in check,
             'Review example failed in a new consumer')
     print('PASS  multi-round review in fresh consumer')
+    decisions = (ROOT / 'examples/decisions/src/main.cj').read_text(encoding='utf-8')
+    main.write_text(decisions.replace('package decisions', package, 1), encoding='utf-8')
+    verify_choices(compiled(project))
+    print('PASS  explicit choice in fresh consumer')
+    guide = (ROOT / 'docs/choices.md').read_text(encoding='utf-8')
+    main.write_text(package + '\n\n' + fenced(guide, 'cangjie') + '\n', encoding='utf-8')
+    require(compiled(project).strip() == fenced(guide, 'text'), 'Choices guide output does not match')
+    print('PASS  choice guide with the same consumer dependency')
+
+
+def verify_choices(output):
+    require('print_number  输出数字 3' in output and 'print_text  输出文字 three' in output and
+            'main() { println("three") }' in output and 'stale=true' in output,
+            'Explicit choices example failed:\n' + output)
 
 
 readme = (ROOT / 'README.md').read_text(encoding='utf-8')
@@ -91,6 +105,8 @@ with tempfile.TemporaryDirectory(prefix='cjdiag-consumer-') as folder:
             if item.name == 'cli':
                 cli = install_binary(item / PROGRAM, base / '诊断 工具', item / 'cjdiag.exe.manifest')
                 check_cli(cli, base, version)
+            elif item.name == 'decisions':
+                verify_choices(output)
             elif item.name == 'review':
                 require('第 2 轮' in output and 'var count: Int64 = 3' in output and
                         'verified 2/3' in output and 'stale=true' in output, 'Review API example failed')
