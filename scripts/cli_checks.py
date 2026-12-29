@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+from threading import Timer
 
 
 def install_binary(built, directory, manifest):
@@ -130,6 +131,43 @@ def check_cli(program, folder, version):
                   ['--stdin', source], ['missing.cj'], ['config.txt']]:
         invoke('--json', *extra, rc=2)
     invoke('--json', '--demo', rc=2, environment={**os.environ, 'CANGJIE_HOME': str(folder / 'absent')})
+    # Interactive mode must require a real decision and re-read the original
+    # file before applying a selection. It must not read source and choice
+    # from the same input stream.
+    pick = exercise / '选择意图.cj'
+    original = 'main(){ println(three) }'.encode()
+    pick.write_bytes(original)
+    for key, name, rendered in [(b'1\n', 'print_number', 'println(3)'),
+                                (b'2\r\n', 'print_text', 'println("three")')]:
+        output = invoke('--review', '--diff', '--ask', pick, data=key)
+        expect('[1]  输出数字 3' in output and '[2]  输出文字 three' in output and
+               '已按你的选择复编  ' + name in output and rendered in output, 'Wrong interactive choice')
+    for key in [b'', b'0\n', b'\n']:
+        output = invoke('--review', '--ask', pick, data=key)
+        expect('未选择改法' in output and '已按你的选择' not in output, 'Missing explicit decision')
+    expect('未选择改法' in invoke('--review', '--ask', pick, rc=2, data=b'1foo\n'), 'Invalid answer accepted')
+    invoke('--ask', pick, rc=2)
+    invoke('--json', '--review', '--ask', pick, rc=2)
+    invoke('--review', '--ask', '--stdin', data=original, rc=2)
+    invoke('--review', '--ask', '--choose=print_text', pick, rc=2)
+    expect(pick.read_bytes() == original, 'Interactive mode changed input')
+    with subprocess.Popen([program, '--review', '--ask', pick], cwd=folder, stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
+        guard = Timer(90, proc.kill)
+        guard.start()
+        try:
+            ready = False
+            for line in proc.stdout:
+                if '输入 1 到'.encode() in line:
+                    ready = True
+                    pick.write_bytes(original + b' ')
+                    break
+            tail, err = proc.communicate(b'1\n', timeout=60)
+            expect(ready and proc.returncode == 2 and not err and '文件已经变化'.encode() in tail and
+                   pick.read_bytes() == original + b' ', 'Used a stale file after prompting')
+        finally:
+            guard.cancel()
+    print('PASS  interactive CLI: numeric/text, CRLF, cancellation, invalid input and stale file')
     # Use the known CLI's --version output instead of installing a second SDK.
     # It cannot satisfy the compiler version contract.
     other = folder / 'other-sdk'

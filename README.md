@@ -13,7 +13,7 @@ python3 scripts/build-cli.py --out ../cjdiag-bin
 
 第一轮修复全角标点，保留引号内的中文。再编译后，第二轮把 `let count: Int64 = three` 试改成 `var count: Int64 = 3`，让下一行的累加可以编译。最后会显示建议副本是否通过。把 `--demo` 换成自己的 `.cj` 文件路径即可检查其他代码。工具只编译可信单文件，不覆盖原件、不运行程序。演示原件有错，退出码为 1。[命令行用法](examples/cli/README.md) · [在项目中调用逐轮复查](docs/review.md)
 
-**看到“找不到 three”，接着怎么做？** 如果代码是 `println(three)`，`--review` 会同时列出输出数字 3 和显示单词 three 的写法。按你的需要选一项，例如 `--review --choose=print_text word.cj`。如果想读变量，就保留原文，手动检查声明。[看选择示例、数组越界和条件判断](docs/choices.md)
+**看到“找不到 three”，接着怎么做？** 如果代码是 `println(three)`，`--review` 会同时列出输出数字 3 和显示单词 three 的写法。运行 `cjdiag --review --ask --diff word.cj`，输入 `1` 选数字或 `2` 选单词，回车保留原文。如果想读变量，就保留原文，手动检查声明。[看选择示例、数组越界和条件判断](docs/choices.md)
 
 **要在自己的仓颉工程里查错？** 下面用 `cjdiag.compiler` 直接检查一段源码。已经有编译器 JSON 时，只需 `import cjdiag.*` 做[纯解析](docs/quickstart.md)，这条路径不会启动编译器。
 

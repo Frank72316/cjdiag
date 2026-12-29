@@ -115,8 +115,9 @@ public class RepairReview {
         let offers = choices
         if (!offers.isEmpty()) {
             rows.add("\n请按原意选择。也可以保留原文，自己修改。")
-            for (offer in offers) {
-                rows.add("  " + offer.kind + "  " + brief(offer.title) + "  ·  " + brief(offer.before) +
+            for (i in 0..offers.size) {
+                let offer = offers[i]
+                rows.add("  [${i + 1}]  " + offer.kind + "  " + brief(offer.title) + "  ·  " + brief(offer.before) +
                     " → " + brief(offer.after) + "  " + brief(offer.reason))
             }
         }

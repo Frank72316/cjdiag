@@ -87,3 +87,5 @@
 工作台提交 `23b516e3e893dedc75bea72e99d44c886e1261a0` 于 2026-12-29 北京时间 19:40:04 接入 v0.11.0，多轮预览、逐轮差异、工作台撤销、打包复查和离线演示通过本地检查。已按顺序推送并核对 GitCode 与 GitHub main。19:40:25 创建的 [push 工作台检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52512820284)和[库接入检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52512820283)均成功。两项目 main、库标签与共同进度文件通过四仓检查。精确上传完成时间未留存。
 
 包含本节的提交准备 0.12.0，增加独立选择和一轮复编。发布状态以最后通过的 CI 与实际标签为准。
+
+库提交 `fe2d00542aa6275808eaf751186507c5e4962998` 于 2026-12-29 北京时间 19:54:50 记录选择含义、复编及编辑器接入。GitCode 主仓和 GitHub 镜像的 main 均已核对。[19:55:11 创建的 push 检查](https://github.com/Frank72316/cjdiag/actions/runs/52515167790)通过。这里记录的是提交与检查创建时间，精确上传完成时间未留存。

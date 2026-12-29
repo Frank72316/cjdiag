@@ -2,7 +2,7 @@
 
 这是 [cjdiag.compiler](../../docs/compiler.md) 的独立命令行示例。它会在临时目录启动你指定的 SDK 编译器。纯解析入口 `cjdiag.diagnose` 无需调用编译器。只检查自己信任的单文件程序。不能用它代替运行陌生代码所需的隔离环境。
 
-遇到 `println(three)` 时，先运行 `cjdiag --review word.cj` 查看选择。要显示单词时再运行 `cjdiag --review --choose=print_text --diff word.cj`。用户没有选择时，工具保留原文。仅接受本次提供的一项。[更多例子](../../docs/choices.md)
+遇到 `println(three)` 时，运行 `cjdiag --review --ask --diff word.cj`，看清改法后输入编号即可试编。直接回车或输入 `0` 取消。脚本可改用 `cjdiag --review --choose=print_text --diff word.cj` 来选择显示单词。`--ask` 需要文件路径，不能与 `--json`、`--choose`、`--demo` 或标准输入源码一起使用。用户没有选择时，工具保留原文。仅接受本次提供的一项。[更多例子](../../docs/choices.md)
 
 ## 在 Windows 上第一次使用
 
