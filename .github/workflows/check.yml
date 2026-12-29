@@ -36,8 +36,9 @@ jobs:
           source "$RUNNER_TEMP/sdk/cangjie/envsetup.sh"
           python3 scripts/check-repairs.py | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Check multi-round repairs, stopping conditions and independently compiled snapshots
+        shell: bash
         run: |
-          set -eo pipefail
+          source "$RUNNER_TEMP/sdk/cangjie/envsetup.sh"
           python3 scripts/check-review.py --editor "$RUNNER_TEMP/review-inputs.json" | tee -a "$GITHUB_STEP_SUMMARY"
           node scripts/check-review-editor.mjs "$RUNNER_TEMP/review-inputs.json" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Check editor coordinates with alternate source layouts
