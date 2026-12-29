@@ -33,6 +33,17 @@ public func guidance(d: Diagnostic): Guidance {
     }
     if (d.severity != "error") { return guideUnknown(d) }
     match (d.code) {
+        case "chir_idx_out_of_bounds" => indexGuidance(d)
+        case "lex_illegal_unicode" | "lex_unknown_start_of_token" =>
+            guideKnown(d, "这里的字符不能用作代码",
+                "编译器无法识别这个位置的字符。中文输入法产生的符号有时和英文符号很像。",
+                "切到英文输入，重输标出位置的标点或空格。如果它是要显示的文字，请核对两侧引号。",
+                "main() { println(\"你好，仓颉！\") }")
+        case "lex_expected_digit" =>
+            guideKnown(d, "检查数字和后面的符号",
+                "编译器在读取数字时遇到了意外字符。",
+                "先看数字的写法和进制，再核对相邻值之间的分隔符。英文逗号写作 , 。",
+                "main() { let scores = [81, 94]; println(scores[0]) }")
         case "sema_undeclared_identifier" =>
             guideKnown(d, "找不到这个名字",
                 "当前位置看不到同名的声明。",

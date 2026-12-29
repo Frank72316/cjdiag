@@ -97,10 +97,25 @@ class SigTokens {
         true
     }
 
-    func scan(): Bool {
+    // Recovery is only requested by the input-method diagnostic pass. The
+    // normal lexer and signature ranker must still see the original tokens.
+    private func skipDisplayQuotes(): Bool {
+        let close = if (peek() == r'“') { r'”' } else { r'＂' }
+        advance()
         while (pos < chars.size) {
             let c = peek()
-            if (c.isWhiteSpace() || (pos == 0 && c == Rune(0xFEFF))) { advance(); continue }
+            if (c == close) { advance(); return true }
+            if (c == r'“' || c == r'”' || c == r'＂' || c == r'"' ||
+                c == r'\\' || c == r'$' || UInt32(c) < 32) { return false }
+            advance()
+        }
+        false
+    }
+
+    func scan(recoverMarks!: Bool = false): Bool {
+        while (pos < chars.size) {
+            let c = peek()
+            if ((c.isWhiteSpace() && !(recoverMarks && c == Rune(0x3000))) || (pos == 0 && c == Rune(0xFEFF))) { advance(); continue }
             if (has(r'/', r'/')) {
                 while (pos < chars.size && peek() != r'\n') { advance() }
                 continue
@@ -114,6 +129,10 @@ class SigTokens {
             let name = c == r'_' || c.isLetter()
             if (c == r'"' || c == r'\'') {
                 if (!skipString()) { return false }
+            } else if (recoverMarks && (c == r'“' || c == r'＂')) {
+                if (!skipDisplayQuotes()) { return false }
+            } else if (recoverMarks && (c == r'”' || c == r'‘' || c == r'’')) {
+                return false
             } else if (name || c.isNumber()) {
                 advance()
                 while (pos < chars.size && (peek().isLetter() || peek().isNumber() || peek() == r'_')) {
@@ -125,7 +144,9 @@ class SigTokens {
                 if (has(r'-', r'>') || has(r'=', r'>')) { advance() }
                 advance()
             }
-            items.add(SigToken(source[start..offset], start, offset, line, block, name))
+            let raw = source[start..offset]
+            let value = if (recoverMarks) { codeSymbol(raw) } else { raw }
+            items.add(SigToken(value, start, offset, line, block, name))
             if (!pairToken(items.size - 1)) { return false }
         }
         stack.size == 0

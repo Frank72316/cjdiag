@@ -27,6 +27,7 @@ try {
     $expected = @{
         editor = @('"kind":"quickfix"','"version":7','"newText":"3"')
         cli = @('--verify','--json','--stdin')
+        review = @('verified 2/3','var count: Int64 = 3','stale=true')
         singlefile = @('three','count: Int64 = 3','compile_passed')
         firstlook = @('cjdiag','input.cj','Int64','String')
         quickstart = @('Array.slice','len: Int64','"character":29')
@@ -34,7 +35,7 @@ try {
         lookup = @('log-range','row-cut','Log.cut')
         export = @('"version":"2.1.0"','"startColumn":30')
     }
-    foreach ($name in @('firstlook','quickstart','inspect','lookup','export','cli','editor','singlefile')) {
+    foreach ($name in @('firstlook','quickstart','inspect','lookup','export','cli','editor','singlefile','review')) {
         $example = Get-Item -LiteralPath (Join-Path 'examples' $name)
         Push-Location $example.FullName
         try {

@@ -24,6 +24,12 @@ python3 scripts/build-cli.py --out ../cjdiag-bin
 ../cjdiag-bin/cjdiag --json --verify --stdin < main.cj
 ```
 
+## 想一次看完后续报错
+
+用 `../cjdiag-bin/cjdiag --review --diff --demo` 试一次。第一轮先纠正 4 处标点，第二轮再处理变量声明和整数。换成 `../cjdiag-bin/cjdiag --review --diff main.cj` 检查自己的程序。只想看摘要就去掉 `--diff`，避免把包含私密信息的源码行带入终端记录。
+
+脚本使用 `--review --json`。只在 `state` 为 `verified` 时提供复编通过的候选副本。已通过的原件为 `already_passed`，中途停止时读取最后一轮的诊断。[复查状态、代码示例与限制](../../docs/review.md)
+
 ## 如何看结果
 
 `--demo` 里有一行 `let count: Int64 = three`。工具指出 `three` 在这里被当作名字。如果指数字三，完整的一行应写成 `let count: Int64 = 3`。加上 `--verify` 后，会在临时目录把首条错误的建议应用一次，再交给 cjc 编译。看到“建议副本已重新编译通过”后，自行确认要表达的意思，修改自己的副本，再按题意检查输出。
@@ -33,6 +39,7 @@ python3 scripts/build-cli.py --out ../cjdiag-bin
 | 只检查一次 | `main.cj` | 原始程序的中文反馈 |
 | 核对建议 | `--verify main.cj` | 有明确改法时多编译一次。其他错误会继续显示 |
 | 核对多处建议 | `--verify-all main.cj` | 同一份临时副本合并最多 8 处互不冲突的改动，额外编译一次 |
+| 逐轮复查 | `--review main.cj` | 最多复编 3 轮、总计 8 个改动，独立于 `--verify` 和 `--verify-all` |
 | 显示实际修改行 | `--diff --verify-all main.cj` | 合并同一行内的多项修改，只显示建议涉及的行。也可配合 `--verify` |
 | 脚本接入 | `--json --verify main.cj` | 输出 UTF-8 JSON，不混入终端说明 |
 | 不把源码写入项目目录 | `--stdin` | 从标准输入读取 UTF-8 字节直到 EOF。仍会写入临时文件 |

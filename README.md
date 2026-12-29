@@ -4,7 +4,14 @@
 
 把一次仓颉编译的报错转成中文解释、源码位置和相关 API 声明。可用于编辑器、课程平台和 CI。只依赖仓颉标准库，运行时不联网，不需要 Doctor 服务或 API Key。
 
-**只想检查自己的程序？** 有 SDK 1.0.5 和 Python 3.9+ 时，在本仓库根目录运行 `python3 scripts/build-cli.py --out ../cjdiag-bin`，Windows 可将 `python3` 换成 `py -3`。然后执行 `../cjdiag-bin/cjdiag --verify main.cj`，把文件名换成你的源码路径。改用 `--verify-all` 可以把多处建议放在同一份临时副本里复查。也可用 `--demo` 替换文件路径。需要看修改前后的行时，使用 `--diff --verify-all`。工具只编译临时副本。[命令行用法和限制](examples/cli/README.md)
+**第一次用，先看一次完整修复。** 准备仓颉 SDK 1.0.5 和 Python 3.9+，在仓库根目录运行下列命令。Windows 可将 `python3` 换成 `py -3`。
+
+```sh
+python3 scripts/build-cli.py --out ../cjdiag-bin
+../cjdiag-bin/cjdiag --review --diff --demo
+```
+
+第一轮修复全角标点，保留引号内的中文。再编译后，第二轮把 `let count: Int64 = three` 试改成 `var count: Int64 = 3`，让下一行的累加可以编译。最后会显示建议副本是否通过。把 `--demo` 换成自己的 `.cj` 文件路径即可检查其他代码。工具只编译可信单文件，不覆盖原件、不运行程序。演示原件有错，退出码为 1。[命令行用法](examples/cli/README.md) · [在项目中调用逐轮复查](docs/review.md)
 
 **要在自己的仓颉工程里查错？** 下面用 `cjdiag.compiler` 直接检查一段源码。已经有编译器 JSON 时，只需 `import cjdiag.*` 做[纯解析](docs/quickstart.md)，这条路径不会启动编译器。
 
@@ -15,7 +22,7 @@
 **第一步，添加一行依赖。** 打开 `cjpm.toml`，找到已有的 `[dependencies]`，把下面一行放在它下方。仅当文件里没有这个区段时才新增区段标题。
 
 ```toml
-cjdiag = { git = "https://gitcode.com/A72316/cjdiag.git", tag = "v0.10.0" }
+cjdiag = { git = "https://gitcode.com/A72316/cjdiag.git", tag = "v0.11.0" }
 ```
 
 首次使用 Git 地址需要联网。完全离线时，解压本仓库到项目的同级目录 `cjdiag`，将上面那一行换成 `cjdiag = { path = "../cjdiag" }`。
@@ -62,6 +69,7 @@ three 在这里会被当作变量名，而 count 需要 Int64 整数。如果你
 | 对接网站或脚本的结构化结果 | [`view.toJson()`](docs/feedback.md) |
 | 同一文件中可核对的声明或表达式 | [每个 issue 的 clues](docs/clues.md) |
 | 修改前后、位置与过期检查 | [`issue.suggestion` 和 `edit.applyTo(source)`](docs/clues.md) |
+| 多轮修复与复编记录 | [`reviewSource(code)` 和 `report.verifiedCopy(code)`](docs/review.md) |
 | 同一快照多处修改的预览与冲突检查 | [`planRepairs(view, source)`](docs/plan.md) |
 | 第一条主要诊断 | `view.primary` |
 | 编辑器高亮范围 | `view.editorJson` |
@@ -69,12 +77,13 @@ three 在这里会被当作变量名，而 count 需要 Int64 整数。如果你
 | 对象类型、命中理由和候选声明 | `view.signatures.evidence` |
 | 整次编译的状态和原始主诊断字段 | `view.result` |
 
-## 项目里的八个独立示例
+## 项目里的九个独立示例
 
 从仓库根目录进入下列任一目录后运行 `cjpm run`。Windows 目录含中文时可以在根目录运行 `./scripts/check.ps1`，脚本会在临时目录构建和检查全部示例。
 
 | 目录 | 用途 |
 | --- | --- |
+| [review](examples/review) | 多轮检查、逐行差异和编译通过后的候选副本，拒绝过期内容 |
 | [cli](examples/cli) | 检查自己的单个 `.cj` 文件，可选重新编译建议副本，支持管道和 JSON |
 | [editor](examples/editor) | 输出带文档版本的快速修复，文档改动后停用旧建议 |
 | [singlefile](examples/singlefile) | 上面的示例，直接检查源码并复编建议 |
@@ -99,7 +108,7 @@ three 在这里会被当作变量名，而 count 需要 Int64 整数。如果你
 - [UTF-8、UTF-16 与多行源码定位](docs/positions.md)
 - [网页与编辑器接入示例](adapters/README.md)，用原始字符串预览一处修改，保留 BOM、中文和 CRLF
 - [BM25 检索与自定义文档](docs/bm25.md)
-- [33 类中文解释与可编译的小例子](docs/guidance.md)
+- [37 类中文解释与可编译的小例子](docs/guidance.md)
 - [编辑器诊断与 UTF-16 高亮范围](docs/editor.md)
 - [导出 SARIF 2.1.0 报告](docs/sarif.md)及[转换程序](examples/export)
 - [按签名、参数和对象类型选择 API](docs/signatures.md)及[独立示例](examples/lookup)

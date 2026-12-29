@@ -40,3 +40,7 @@
 0.9.0 的 `builtin_type` 和 `output_name` 分别表示常用类型名与输出函数名的单处修改。`assignment_type`、`return_type`、`parameter_type` 线索用于核对预计的值类型。即使实际出错的名字在第 2 行，第 1 行声明的参数类型仍可作为核对位置。接入方应分别使用 `issue.range`、`clue.range` 和 `suggestion.range`。没有建议时仍应显示 `action`。支持直接[编译单文件](compiler.md)的调用方还应分开保存原文和复编结果。
 
 0.10.0 新增 `close_quote`、`parameter_colon`、`local_colon`、`return_colon`、`argument_comma`、`array_comma` 六种单字符插入。前者的原始报错指向开始引号，插入点位于文字末尾。其余五种要求左侧线索结束处与插入点一致，空格仍保留。`opening_quote`、`separator_after`、`array_element_type` 是相应的源码线索。某条建议同时解释了连续的语法错误时，原始报错仍逐条保留，只有第一条带建议。重新编译后再判断后续语法报错是否消失。
+
+## 0.11.0 的扩展
+
+原有 `Analysis` 结构保持不变。新增可选的建议种类 `input_symbol`、`string_quotes`、`string_join` 和 `array_count`，具体边界见[建议说明](clues.md)。多轮结果是[单独的 review 结构](review.md)，每个 `verification` 仍是一份 `Analysis`。

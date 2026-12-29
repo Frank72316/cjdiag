@@ -52,7 +52,7 @@ class SourceClues {
                 d.code == "parse_expected_one_of_identifier_or_pattern" || d.code == "sema_need_named_argument" ||
                 d.code == "parse_expected_left_paren_after" ||
                 d.code == "sema_redefinition" || d.code == "sema_undeclared_type_name" || d.code == "sema_wrong_number_of_arguments" ||
-                d.code == "sema_mismatched_types" ||
+                d.code == "sema_mismatched_types" || d.code == "sema_invalid_access_control" ||
                 d.code == "sema_no_match_operator_function_call" || d.code == "sema_cannot_assign_to_immutable" ||
                 d.code == "sema_not_member_of" || d.code == "sema_cannot_convert_literal") { scan = true }
         }

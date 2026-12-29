@@ -43,7 +43,7 @@ main() { println(sum(2, 5)) }
 | --- | --- |
 | `matched: Bool` | 表示已按严重程度和诊断码命中内置规则。不能据此认定代码已被修复。 |
 | `title: String` | 在编辑器或命令行中作为中文标题。 |
-| `reason: String` | 给出原因。已匹配时，若 `MainHint.Content` 非空，会在下一行保留原文，如实际类型和期望类型。 |
+| `reason: String` | 给出原因。多数规则在下一行保留非空的 `MainHint.Content`。数组越界会将确认的长度和下标译为有效范围。原文始终可以从 `Diagnostic.hint` 读取。 |
 | `action: String` | 指出首先应检查的位置或写法。未匹配时依次使用非空的原始提示、消息和通用检查建议。 |
 | `example: String` | 已匹配时提供可独立编译的单文件示例，未匹配时为空。 |
 
@@ -51,10 +51,14 @@ main() { println(sum(2, 5)) }
 
 ## 内置规则
 
-以下 33 个诊断码均使用 Cangjie SDK 1.0.5 的 `cjc --diagnostic-format json` 核对过。前 32 条匹配 `error`，最后一条匹配 `warning`。大小写必须一致。其他 SDK 若更改诊断码，调用方仍可读取原始提示。
+以下 37 个诊断码均使用 Cangjie SDK 1.0.5 的 `cjc --diagnostic-format json` 核对过。前 36 条匹配 `error`，最后一条匹配 `warning`。大小写必须一致。其他 SDK 若更改诊断码，调用方仍可读取原始提示。
 
 | 编译器诊断码 | 中文标题 |
 | --- | --- |
+| `lex_illegal_unicode` | 这里的字符不能用作代码 |
+| `lex_unknown_start_of_token` | 这里的字符不能用作代码 |
+| `lex_expected_digit` | 检查数字和后面的符号 |
+| `chir_idx_out_of_bounds` | 数组下标越界了 |
 | `sema_undeclared_identifier` | 找不到这个名字 |
 | `sema_undeclared_type_name` | 找不到类型声明 |
 | `sema_redefinition` | 名称重复声明 |

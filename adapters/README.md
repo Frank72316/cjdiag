@@ -49,3 +49,14 @@ node scripts/check-editor.mjs ../layout-inputs.json
 16 个基础例子各有 8 种版本，包括原文、CRLF、制表符、中文标识符、含表情的前缀、相似注释、文件标记与多项组合。12 个例子要求精确替换，4 个要求保留原文。标识符变体对没有可改名标识符的个别例子沿用原文，因此 128 次检查不是 128 个不同问题。检查目标是相同问题换一种写法时是否仍能正确定位。
 
 程序先按预写的标记生成输入和预期源码，核对固定指纹，再只把源码和真实 cjc 诊断交给库。Python 按公开范围重建副本，逐字核对和独立编译预期文本。JavaScript 在原文上另行预览，检查过期源码会被拒绝。不会执行输入程序或修正后的产物。与 188 个开发回归用例分开记录。
+
+## 一轮或多轮预览
+
+```js
+import {previewPlan, previewReview} from './editor.mjs';
+const next = previewPlan(compiledSource, editorText, analysis);
+const verified = previewReview(compiledSource, editorText, reviewReport);
+if (verified) showDiff(editorText, verified.changed);
+```
+
+`analysis` 取自受信任的 `Analysis.toJson()`，`reviewReport` 取自 `--review --json`。使用前还需确认是同一文件、同一版本和同一次请求。第一个接口合并同一轮的建议，返回 `{changes,changed}`，**不能证明复编成功**。第二个只重建最后编译通过的整条链，返回 `{rounds,changed}`。不满足条件都返回 `null`，均不写入文件。范围换算和状态检查不能鉴别来源，也不能验证程序输出。见[逐轮说明](../docs/review.md)。

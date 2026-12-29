@@ -37,7 +37,10 @@ def check_cli(program, folder, version):
         else:
             expect(report['executed'] is False, 'The command must not run source')
             expect(report['original']['libraryVersion'] == version, 'CLI and library versions differ')
-            expect(report['verificationRequested'] == ('--verify' in flags or '--verify-all' in flags), 'Incorrect verification flag')
+            if '--review' in flags:
+                expect(report['mode'] == 'review' and report['maxRounds'] == 3, 'Expected bounded review')
+            else:
+                expect(report['verificationRequested'] == ('--verify' in flags or '--verify-all' in flags), 'Incorrect verification flag')
         return report
 
     expect(invoke('--version', rc=0).strip() == version, 'CLI --version')
@@ -103,6 +106,24 @@ def check_cli(program, folder, version):
     expect(skipped['planState'] == 'overlap' and skipped['appliedCount'] == 0 and
            skipped['verification'] is None, 'Conflicting inserts were applied')
     invoke('--json', '--verify-all', '--verify', '--demo', rc=2)
+    for mode in ['--verify', '--verify-all']:
+        invoke('--json', '--review', mode, '--demo', rc=2)
+    multi = invoke('--json', '--review', '--demo')
+    expect(multi['state'] == 'verified' and multi['appliedCount'] == 6 and
+           [s['appliedCount'] for s in multi['rounds']] == [4, 2], 'Expected two-stage demo')
+    expect(multi['rounds'][-1]['verification']['status'] == 'compile_passed', 'Review did not finish')
+    timeline = invoke('--diff', '--review', '--demo')
+    expect('第 2 轮' in timeline and '+     var count: Int64 = 3' in timeline and
+           'println("中文，标点！")' in timeline, 'Missing changes in review')
+    clean = invoke('--json', '--review', '--stdin', data=b'main(){println(42)}', rc=0)
+    expect(clean['state'] == 'already_passed' and not clean['rounds'], 'Extra clean check')
+    unsure = folder / '待确认.cj'
+    original = 'main() { println（three） }'.encode('utf-8')
+    unsure.write_bytes(original)
+    pending = invoke('--json', '--review', unsure)
+    expect(pending['state'] == 'needs_input' and pending['appliedCount'] == 2 and
+           'println(3)' in pending['rounds'][0]['verification']['issues'][0]['action'] and
+           unsure.read_bytes() == original, 'Never accept a partial proposal')
     for invalid in [b'', b'\0', b'   ', b'\xff', b'x' * 65537]:
         invoke('--json', '--stdin', data=invalid, rc=2)
     for extra in [[], ['--demo', '--stdin'], ['--demoo'], [source, source],

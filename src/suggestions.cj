@@ -395,6 +395,40 @@ class EditPlanner {
         count
     }
 
+    // A .len error does not name the receiver's type. Only translate the
+    // exact, comment-free forms for a local, immutable numeric array literal.
+    private func arrayCount(i: Int64, d: Diagnostic): ?EditSuggestion {
+        if (!t.isName(i) || t.word(i - 1) == "." || !d.hint.isEmpty()) { return None }
+        var last = i
+        var receiver = i
+        var original = ""
+        if (d.code == "sema_undeclared_identifier") {
+            let functionName = t.word(i)
+            if (!["len", "length"].contains(functionName) || d.message != "undeclared identifier '" + functionName + "'" ||
+                t.word(i + 1) != "(" || !t.isName(i + 2) || t.word(i + 3) != ")" || hasDeclaration(functionName)) {
+                return None
+            }
+            receiver = i + 2
+            last = i + 3
+            original = functionName + "(" + t.word(receiver) + ")"
+        } else if (t.word(i + 1) == "." && t.word(i + 2) == "len") {
+            original = t.word(i) + ".len"
+            if (d.code == "sema_invalid_access_control" && d.message == "can not access field 'len'" &&
+                t.word(i + 3) != "(") { last = i + 2 }
+            else if (d.code == "sema_no_match_operator_function_call" &&
+                d.message == "no matching function for operator '()' function call" &&
+                t.word(i + 3) == "(" && t.word(i + 4) == ")") {
+                last = i + 4
+                original += "()"
+            } else { return None }
+        } else { return None }
+        if (source[t.items[i].start..t.items[last].end] != original || arrayLength(receiver) < 1 ||
+            hasDeclaration("Array") || t.word(last + 1) == "=" || t.word(last + 1) == "(") { return None }
+        let name = t.word(receiver)
+        edit("array_count", "读取数组的元素个数", name + " 是这里声明的数组。若要取元素个数，写 " +
+            name + ".size，属性后面不加括号。", i, last, name + ".size")
+    }
+
     private func slice(i: Int64, matchInfo: SignatureEvidence): ?EditSuggestion {
         if (matchInfo.owner != "Array" || matchInfo.member != "slice" || matchInfo.hits.size != 1 ||
             !matchInfo.hits[0].declaration.contains("slice(start: Int64, len: Int64)") ||
@@ -410,8 +444,37 @@ class EditPlanner {
             i + 1, i + 4, "${first}, ${length}")
     }
 
+    // Only a single binary expression and a simple name. A call or a
+    // compound value could require parentheses or a different evaluation order.
+    private func stringJoin(i: Int64, d: Diagnostic): ?EditSuggestion {
+        if (i < 2 || i + 1 >= t.items.size || t.word(i) != "+" ||
+            t.items[i - 1].line != d.line || t.items[i + 1].line != d.line) { return None }
+        let left = t.word(i - 1)
+        let right = t.word(i + 1)
+        if ((!t.isName(i - 1) && !left.startsWith("\"")) ||
+            (!t.isName(i + 1) && !right.startsWith("\""))) { return None }
+        let paren = t.word(i - 2) == "(" && t.items[i - 2].pair == i + 2
+        if (!paren && (!["=", "return", "{"].contains(t.word(i - 2)) || !endsSimpleValue(t, i + 1))) { return None }
+        let prefix = "invalid binary operator '+' on type '"
+        for (typ in ["Int8", "Int16", "Int32", "Int64", "UInt8", "UInt16", "UInt32", "UInt64",
+                "Float16", "Float32", "Float64", "Bool"]) {
+            let front = d.message == prefix + typ + "' and 'Struct-String'"
+            if (!front && d.message != prefix + "Struct-String' and '" + typ + "'") { continue }
+            let at = if (front) { i - 1 } else { i + 1 }
+            let word = t.word(at)
+            if (!t.isName(at) || word.size > 80 || ["true", "false", "this", "super"].contains(word)) { return None }
+            return edit("string_join", "拼接文字前，先把值转成字符串",
+                word + " 是 " + typ + " 类型，不能直接和 String 相加。若要拼接文字，可用 " +
+                word + ".toString()。若要计算，请先核对另一边的类型。", at, at, word + ".toString()")
+        }
+        None
+    }
+
     func plan(i: Int64, d: Diagnostic, name: String, clues: Array<SourceClue>): ?EditSuggestion {
         if (!context.enabled || i < 0 || d.severity != "error") { return None }
+        if (["sema_invalid_access_control", "sema_undeclared_identifier", "sema_no_match_operator_function_call"].contains(d.code)) {
+            if (let Some(count) <- arrayCount(i, d)) { return count }
+        }
         if (d.code == "parse_expected_one_of_identifier_or_pattern") { return keyword(i, d) }
         if (d.code == "sema_need_named_argument") { return namedArgument(i, d) }
         if (d.code == "parse_expected_left_paren_after") { return conditionBrackets(i, d) }
@@ -422,6 +485,7 @@ class EditPlanner {
                 if (!name.isEmpty() && t.word(i + 1) == "(") { return standardOutput(i, name) }
             }
         }
+        if (d.code == "sema_invalid_binary_expr") { return stringJoin(i, d) }
         if (d.code == "sema_cannot_convert_literal") { return conversion(i, d) }
         if (d.code == "sema_not_member_of") { return memberName(i, d) }
         if (d.code == "sema_cannot_assign_to_immutable" && clues.size == 1 && clues[0].kind == "immutable_binding") {

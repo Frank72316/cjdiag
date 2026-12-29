@@ -89,16 +89,10 @@ public class CompilerReport {
         public let applied: Int64, public let planState: String) {}
 }
 
-/**
- * Compile a trusted UTF-8 single file in a private scratch directory using cjc
- * from CANGJIE_HOME. Never run the result. Recompilation is opt-in, once.
- * The unmodified input's status remains in original.result.status.
- */
-public func checkSource(source: String, verify!: Bool = false, firstOnly!: Bool = false): CompilerReport {
+private func withCompiler<T>(source: String, run: (SingleFileCompiler) -> T): T {
     if (source.size > 65536 || source.trimAscii().isEmpty() || source.contains("\u{0000}")) {
         throw IllegalArgumentException("Expected nonblank UTF-8 source of at most 64 KiB without NUL")
     }
-    if (firstOnly && !verify) { throw IllegalArgumentException("firstOnly requires verify: true") }
     let parent = canonicalize(getTempDirectory())
     let name = "cjdiag-check-" + Random().nextUInt64().toString()
     let directory = parent.join(name)
@@ -108,6 +102,18 @@ public func checkSource(source: String, verify!: Bool = false, firstOnly!: Bool 
         if (canonicalize(directory) != directory) { throw Exception("Unexpected workspace") }
         let compiler = SingleFileCompiler(directory)
         if (!compiler.checkVersion()) { throw Exception("Unsupported SDK") }
+        return run(compiler)
+    } finally {
+        if (directory.parent == parent && directory.fileName == name && canonicalize(directory) == directory) {
+            remove(directory, recursive: true)
+        }
+    }
+}
+
+/** Compile a trusted UTF-8 single file. Recompilation is opt-in, once. */
+public func checkSource(source: String, verify!: Bool = false, firstOnly!: Bool = false): CompilerReport {
+    if (firstOnly && !verify) { throw IllegalArgumentException("firstOnly requires verify: true") }
+    withCompiler(source, { compiler: SingleFileCompiler =>
         let first = compiler.analyze(source, "original")
         if (verify && !firstOnly) {
             let plan = planRepairs(first, source)
@@ -126,9 +132,19 @@ public func checkSource(source: String, verify!: Bool = false, firstOnly!: Bool 
             }
         }
         CompilerReport(first, None, None, 0, if (verify) { "none" } else { "not_requested" })
-    } finally {
-        if (directory.parent == parent && directory.fileName == name && canonicalize(directory) == directory) {
-            remove(directory, recursive: true)
-        }
-    }
+    })
+}
+
+/**
+ * Try at most three rounds of local edits on private copies, eight edits
+ * total. Each round uses a fresh cjc analysis of the preceding copy. The
+ * returned verified copy is opt-in and never saved or executed.
+ */
+public func reviewSource(source: String, maxRounds!: Int64 = 3): RepairReview {
+    if (maxRounds < 1 || maxRounds > 3) { throw IllegalArgumentException("Expected 1 to 3 review rounds") }
+    withCompiler(source, { compiler: SingleFileCompiler =>
+        traceRepairs(source, maxRounds, { text: String, index: Int64 =>
+            compiler.analyze(text, "review" + index.toString())
+        })
+    })
 }

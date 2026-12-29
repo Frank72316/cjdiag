@@ -27,6 +27,7 @@ public class Issue {
     public prop action: String {
         get() {
             if (let Some(edit) <- suggestion) {
+                if (edit.kind == "input_symbol" && edit.after == " ") { return "把这里的全角空格改成普通空格，再编译。" }
                 if (edit.before.isEmpty()) { return "核对位置后，在第 ${edit.start.line} 行补上 " + edit.after.trimAscii() + " 再编译。" }
                 return "确认意图后，把 " + edit.before + " 改为 " + edit.after + "，再编译并检查输出。"
             }
@@ -92,12 +93,17 @@ public class OfflineAnalyzer {
         }
         let report = signatures.forAnalysis(source, matched.toArray())
         let allowFix = result.parseState == "complete" && result.status == "compile_failed"
+        let marks = InputMarks(source, positions, file, result)
         let planner = EditPlanner(source, positions, context, report, signatures)
         let punctuation: ?Issue = if (allowFix && !spans.isEmpty() && result.diagnostics[0].file == file) {
             punctuationIssue(source, result.diagnostics, spans[0], positions)
         } else { None }
         for (d in result.diagnostics) {
             if (d.file != file || !["error", "warning", "note"].contains(d.severity)) { continue }
+            if (let Some(inputIssue) <- marks.issue(d)) {
+                issues.add(inputIssue)
+                continue
+            }
             if (let Some(leading) <- punctuation) {
                 if (issues.isEmpty()) {
                     issues.add(leading)

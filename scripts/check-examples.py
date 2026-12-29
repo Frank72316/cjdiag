@@ -57,6 +57,12 @@ def fresh_consumer(base, dependency):
     require('three → 3' in result and 'square(3)' in result and '第 1 个参数 n' in result and
             '编译通过' in result, 'Compiler adapter guide differs:\n' + result)
     print('PASS  compiler guide with the same consumer dependency')
+    review = (ROOT / 'examples/review/src/main.cj').read_text(encoding='utf-8')
+    main.write_text(review.replace('package review', package, 1), encoding='utf-8')
+    check = compiled(project)
+    require('verified 2/3' in check and 'stale=true' in check and 'var count: Int64 = 3' in check,
+            'Review example failed in a new consumer')
+    print('PASS  multi-round review in fresh consumer')
 
 
 readme = (ROOT / 'README.md').read_text(encoding='utf-8')
@@ -85,6 +91,9 @@ with tempfile.TemporaryDirectory(prefix='cjdiag-consumer-') as folder:
             if item.name == 'cli':
                 cli = install_binary(item / PROGRAM, base / '诊断 工具', item / 'cjdiag.exe.manifest')
                 check_cli(cli, base, version)
+            elif item.name == 'review':
+                require('第 2 轮' in output and 'var count: Int64 = 3' in output and
+                        'verified 2/3' in output and 'stale=true' in output, 'Review API example failed')
             elif item.name == 'singlefile':
                 require(output.strip() == fenced(readme, 'text'), 'Unexpected compiled sample output')
                 require((item / 'src/main.cj').read_text(encoding='utf-8').strip() ==

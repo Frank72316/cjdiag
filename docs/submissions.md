@@ -73,3 +73,9 @@
 工作台 `8fc53b2c8e8e677bc5a9d4afeb342424cd337533` 于北京时间 12 月 27 日 23:51:05 提交，23:51:24 创建的[主检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52133098352)和[库接入检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52133098259)均成功。工作台 `4a335f131c6a8d12e3286ca96c82af07680184bd` 于 12 月 28 日 00:00:58 提交，00:01:13 创建的[主检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52134295182)和[库接入检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52134295240)均成功。00:01:32 核对了双方两平台的 main、库标签与共同日志。服务器上传完成的精确时间未留存。
 
 本次增加外部应用的 JavaScript 参考代码、128 个格式变体复核和维护者指南。首轮偏移错误、排查和复测见[共同日志](cjdiag-progress.md)。仓颉依赖仍可直接使用 v0.10.0，无需改动项目版本。
+
+## 2026-12-29 · 逐轮复查提交前复核
+
+库 `09c087701e949ea2d9f60e7f80ee8f42d7748e97` 于 2026-12-28 00:09:57 提交，加入编辑器坐标参考实现和格式变体检查。00:10:12 创建的[库检查](https://github.com/Frank72316/cjdiag/actions/runs/52135424573)已成功。工作台 `663f2caebb1607d3607833989f6ab9a17cbb59f0` 于同日 00:14:17 提交，复核库的编辑器坐标。00:14:31 创建的[工作台检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52135970700)和[库接入检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52135970665)均成功。两项目均已分别核对 GitCode 主仓库和 GitHub 同步仓库 main 一致。以上为北京时间，Actions 均由 push 触发。精确上传完成时间未留存。
+
+包含本节的提交准备 0.11.0，增加离线多轮检查和实用提示，发布与下游验收以对应标签、平台运行和下游记录为准。

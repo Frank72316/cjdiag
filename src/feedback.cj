@@ -3,7 +3,7 @@ package cjdiag
 import std.collection.*
 
 /** Version of the library creating a report, independent of the project's SDK. */
-public func cjdiagVersion(): String { "0.10.0" }
+public func cjdiagVersion(): String { "0.11.0" }
 
 private func countLiteral(text: String): Bool {
     if (text.isEmpty() || text.size > 8) { return false }
@@ -17,6 +17,7 @@ private func countLiteral(text: String): Bool {
 // explanation and remain available, verbatim, in Issue.diagnostic.
 func diagnosticReason(issue: Issue): String {
     let d = issue.diagnostic
+    if (let Some(reason) <- integerRangeReason(d)) { return reason }
     if (d.severity == "error" && d.code == "sema_wrong_number_of_arguments") {
         let words = d.hint.split(" ")
         if (words.size == 5 && words[0] == "expected" && countLiteral(words[1]) &&
@@ -86,7 +87,9 @@ func analysisText(view: Analysis): String {
         if (let Some(edit) <- issue.suggestion) {
             lines.add(oneLine(edit.reason))
             let location = if (edit.start.line == d.line) { "" } else { "第 ${edit.start.line} 行  " }
-            if (edit.before.isEmpty()) {
+            if (edit.kind == "input_symbol" && edit.after == " ") {
+                lines.add("建议修改  全角空格 → 普通空格")
+            } else if (edit.before.isEmpty()) {
                 lines.add(location + "建议补上  " + oneLine(edit.after).trimAscii())
             } else { lines.add(location + "建议修改  " + oneLine(edit.before) + " → " + oneLine(edit.after)) }
             lines.add("请确认意图后修改副本，再编译并检查输出。")

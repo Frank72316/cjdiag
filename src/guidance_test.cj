@@ -6,6 +6,7 @@ import std.unittest.testmacro.*
 @Test
 func guideKnownErrors(): Unit {
     let codes = [
+        "lex_illegal_unicode", "lex_unknown_start_of_token", "lex_expected_digit",
         "sema_undeclared_identifier",
         "sema_undeclared_type_name",
         "sema_redefinition",
@@ -19,6 +20,7 @@ func guideKnownErrors(): Unit {
         "sema_inconsistency_elemType",
         "sema_invalid_binary_expr",
         "chir_divisor_is_zero",
+        "chir_idx_out_of_bounds",
         "sema_wrong_number_of_arguments",
         "sema_parameters_and_arguments_mismatch",
         "sema_need_named_argument",

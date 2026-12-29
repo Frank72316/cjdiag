@@ -9,8 +9,13 @@ class ValueSite {
 func endsSimpleValue(t: SigTokens, i: Int64): Bool {
     let next = t.word(i + 1)
     if (next.isEmpty() || next == ";" || next == "}") { return true }
-    t.items[i + 1].line > t.items[i].line && t.isName(i + 1) &&
-        (["let", "var", "return", "if", "for", "while"].contains(next) || t.word(i + 2) == "(")
+    if (t.items[i + 1].line <= t.items[i].line || !t.isName(i + 1)) { return false }
+    let op = t.word(i + 2)
+    if (["let", "var", "return", "if", "for", "while"].contains(next) || op == "(") { return true }
+    // In particular, a following "count += 1" starts a separate statement.
+    // Do not mistake a comparison or the continuation of a value for one.
+    if (op == "=") { return t.word(i + 3) != "=" }
+    ["+", "-", "*", "/", "%"].contains(op) && t.word(i + 3) == "=" && t.word(i + 4) != "="
 }
 
 // A local declared as 'var n: Type = ...', subsequently assigned on its own.

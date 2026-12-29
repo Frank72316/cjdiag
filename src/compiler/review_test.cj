@@ -1,0 +1,59 @@
+package cjdiag.compiler
+
+import cjdiag.*
+import std.unittest.*
+import std.unittest.testmacro.*
+
+@Test
+func boundedReviewKeepsDistinctSnapshotsAndNeverPublishesPartialCopies(): Unit {
+    let source = "main() { let count： Int64 = three; println(count) }"
+    let first = reviewSource(source, maxRounds: 1)
+    @Expect(first.state, "round_limit")
+    @Expect(first.applied, 1)
+    @Expect(first.verifiedCopy(source).isNone())
+    @Expect(first.last.result.status, "compile_failed")
+
+    let result = reviewSource(source)
+    @Expect(result.state, "verified")
+    @Expect(result.original.result.status, "compile_failed")
+    @Expect(result.last.result.status, "compile_passed")
+    @Expect(result.rounds.size, 2)
+    @Expect(result.rounds[0].preview().size, 1)
+    @Expect(result.applied, 2)
+    @Expect(result.rounds[1].plan.applyTo(source).isNone())
+    @Expect(result.verifiedCopy(source).getOrThrow(), "main() { let count: Int64 = 3; println(count) }")
+    @Expect(result.verifiedCopy(" " + source).isNone())
+    @Expect(!result.toText().contains("main() {"))
+    @Expect(result.toText(diff: true).contains("main() {"))
+    @Expect(!result.toJson().contains("main() {"))
+    @Expect(result.toJson().contains("\"executed\":false"))
+}
+
+@Test
+func reviewHonoursBoundsAndIdentity(): Unit {
+    let _ = @ExpectThrows[IllegalArgumentException](reviewSource("main() {}", maxRounds: 0))
+    let _ = @ExpectThrows[IllegalArgumentException](reviewSource("main() {}", maxRounds: 4))
+    let _ = @ExpectThrows[IllegalArgumentException](reviewSource(""))
+    let source = "main() { println(3) }"
+    let clean = reviewSource(source)
+    @Expect(clean.state, "already_passed")
+    @Expect(clean.rounds.isEmpty())
+    @Expect(clean.verifiedCopy(source).isNone())
+}
+
+@Test
+func toolFailureCannotBecomeAReviewSuccess(): Unit {
+    let source = "main() { let n: Int64 = three; println(n) }"
+    let analyzer = OfflineAnalyzer()
+    let diagnostic = Diagnostic("sema_undeclared_identifier", "error",
+        "undeclared identifier 'three'", "", "input.cj", 1, 25)
+    let result = traceRepairs(source, 3, { text: String, n: Int64 =>
+        let raw = if (n == 0) {
+            CompileResult(1, "compile_failed", "complete", "", [diagnostic])
+        } else { CompileResult(2, "tool_error", "invalid", "input rejected", []) }
+        analyzer.analyze(text, "input.cj", raw)
+    })
+    @Expect(result.state, "tool_error")
+    @Expect(result.rounds.size, 1)
+    @Expect(result.verifiedCopy(source).isNone())
+}
