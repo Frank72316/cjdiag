@@ -9,6 +9,7 @@ import tempfile
 import sys
 sys.dont_write_bytecode = True
 from cli_checks import check_cli, install_binary
+from check_batch import check_batch
 
 ROOT = Path(__file__).resolve().parents[1]
 PROGRAM = Path('target/release/bin') / ('main.exe' if os.name == 'nt' else 'main')
@@ -118,6 +119,8 @@ with tempfile.TemporaryDirectory(prefix='cjdiag-consumer-') as folder:
             if item.name == 'cli':
                 cli = install_binary(item / PROGRAM, base / '诊断 工具', item / 'cjdiag.exe.manifest')
                 check_cli(cli, base, version)
+            elif item.name == 'batch':
+                check_batch(item / PROGRAM, base, version, item / 'cjdiag-batch.exe.manifest')
             elif item.name == 'arguments':
                 verify_arguments(output)
             elif item.name == 'decisions':

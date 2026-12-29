@@ -101,3 +101,9 @@ cjdiag 提交 `8ad3e1a9a1473cd60a282c5680de7857725319b4` 于 2026-12-29 北京�
 Doctor 提交 `430a402423406b42975896939b09e11e5e8571fa` 于 2026-12-29 北京时间 20:51:42 增加开源库独立入口和离线工程包，并修正慢速加载时仍能点击上一份历史记录的问题。GitCode 主仓与 GitHub 同步副本均已核对。20:52:10 创建的 [Doctor 主检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52524588445)和[库接入检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52524588624)通过。20:52:17 完成四个远端、库与扩展标签和共同进度记录核查。未留存平台精确上传完成时间。
 
 包含本段的提交增加 cjdiag 0.13.0 和 VS Code 扩展 0.2.0 的源码及验收用例。空白配置下测试并核对 233 个安装文件。该次 Windows x64 安装包 SHA-256 为 `64e7b5c6eb6bf6648c300c07f7ee40452d6921e27cb45d25a52b5b5d8fa1c673`，用于核对本批交付，重新构建的文件摘要可能不同。
+
+cjdiag 提交 `370938a2e34ad98966a5ddb970fc96112645b056` 于 2026-12-29 北京时间 21:10:53 实现显式填写参数、CLI 和编辑器接入。先推送 GitCode 主仓，再同步 GitHub，两个 main 均核对到该提交。[21:11:14 创建的 Linux 检查](https://github.com/Frank72316/cjdiag/actions/runs/52527820087)通过。北京时间 21:19:21 创建库标签 `v0.13.0`，21:19:49 创建扩展标签 `vscode-v0.2.0`，均为附注标签，两端均已核对。未留存精确上传完成时间。
+
+Doctor 提交 `36d43d86c0dd61679863cc93b7168504df3609a0` 于 2026-12-29 北京时间 21:27:36 接入 cjdiag 0.13.0，支持填写最后一个参数、预览差异和验证不符后回退重填。先推 GitCode，后同步 GitHub。北京时间 21:27:58 创建的 [Doctor 主检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52530706594)与[库接入检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52530706898)均已通过。21:28:01 核对四个 main、库与扩展标签及共同进度文件。未留存服务器精确上传完成时间。
+
+包含本节的提交增加批量检查示例、便携导出和回归检查。库接口和扩展的已发布版本保持不变。独立源码压缩包 `cjdiag-batch-0.1.0.zip` 的本次 SHA-256 为 `ab40cb195f7980a7fe9bdf26ef82a7fc45b76274cbe3b4d7eb84e198edd250ae`。生成时间写入 ZIP，重新打包的字节可能不同。

@@ -21,6 +21,8 @@ python3 scripts/build-cli.py --out ../cjdiag-bin
 
 **要在自己的仓颉工程里查错？** 下面用 `cjdiag.compiler` 直接检查一段源码。已经有编译器 JSON 时，只需 `import cjdiag.*` 做[纯解析](docs/quickstart.md)，这条路径不会启动编译器。
 
+**想一次检查几份练习？** [批量检查示例](examples/batch)接收 1 至 8 份独立的 `.cj` 程序。按文件顺序给出第一条错误的行号和中文提示，或输出不含文件名与源码的 JSON。用 `python3 scripts/make-batch.py ../cjdiag-batch.zip` 可从本仓库生成不需要联网的独立工程。用户解压后只需仓颉 SDK，不必再安装 Python 或 Git。
+
 ## 第一次用，从空项目开始
 
 需要仓颉 SDK 1.0.5。先在空目录执行 `cjpm init --name firstlook`。如果已有仓颉项目，跳过初始化。Windows 建议使用 `D:\cj\firstlook` 这样的英文路径。
@@ -31,7 +33,7 @@ python3 scripts/build-cli.py --out ../cjdiag-bin
 cjdiag = { git = "https://gitcode.com/A72316/cjdiag.git", tag = "v0.13.0" }
 ```
 
-首次使用 Git 地址需要联网。完全离线时，解压本仓库到项目的同级目录 `cjdiag`，将上面那一行换成 `cjdiag = { path = "../cjdiag" }`。
+首次使用 Git 地址需要联网。若下载中断后提示缓存中缺少 `cjpm.toml`，可改用本地依赖，不必清空整套缓存。完全离线时，解压本仓库到项目的同级目录 `cjdiag`，将上面那一行换成 `cjdiag = { path = "../cjdiag" }`。
 
 **第二步，传入一段你信任的源码。** 保留新工程 `src/main.cj` 里的 `package firstlook`，其余内容换成下面这段。这个例子会调用本机仓颉编译器。只分析单文件，不执行被检查的程序。
 
@@ -84,12 +86,13 @@ three 在这里会被当作变量名，而 count 需要 Int64 整数。如果你
 | 对象类型、命中理由和候选声明 | `view.signatures.evidence` |
 | 整次编译的状态和原始主诊断字段 | `view.result` |
 
-## 项目里的十一个独立示例
+## 项目里的十二个独立示例
 
 从仓库根目录进入下列任一目录后运行 `cjpm run`。Windows 目录含中文时可以在根目录运行 `./scripts/check.ps1`，脚本会在临时目录构建和检查全部示例。
 
 | 目录 | 用途 |
 | --- | --- |
+| [batch](examples/batch) | 顺序检查多份独立程序，输出中文摘要或按序号汇总的 JSON |
 | [arguments](examples/arguments) | 少传参数时确认顺序，填入最后一个值，复编副本，保留原文 |
 | [decisions](examples/decisions) | 明确要显示英文单词，选择后复编，拒绝在已改过的正文上沿用旧结果 |
 | [review](examples/review) | 多轮检查、逐行差异和编译通过后的候选副本，拒绝过期内容 |
