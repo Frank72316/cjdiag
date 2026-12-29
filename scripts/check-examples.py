@@ -71,6 +71,19 @@ def fresh_consumer(base, dependency):
     main.write_text(package + '\n\n' + fenced(guide, 'cangjie') + '\n', encoding='utf-8')
     require(compiled(project).strip() == fenced(guide, 'text'), 'Choices guide output does not match')
     print('PASS  choice guide with the same consumer dependency')
+    arguments = (ROOT / 'examples/arguments/src/main.cj').read_text(encoding='utf-8')
+    main.write_text(arguments.replace('package arguments', package, 1), encoding='utf-8')
+    verify_arguments(compiled(project))
+    print('PASS  typed argument prompt in fresh consumer')
+    guide = (ROOT / 'docs/arguments.md').read_text(encoding='utf-8')
+    main.write_text(package + '\n\n' + fenced(guide, 'cangjie') + '\n', encoding='utf-8')
+    require(compiled(project).strip() == fenced(guide, 'text'), 'Argument guide output does not match')
+    print('PASS  argument guide with the same consumer dependency')
+
+
+def verify_arguments(output):
+    require('第 2 个参数 b（Int64）' in output and 'println(add(2, 3))' in output and
+            'invalid=true stale=true' in output, 'Argument prompt failed:\n' + output)
 
 
 def verify_choices(output):
@@ -105,6 +118,8 @@ with tempfile.TemporaryDirectory(prefix='cjdiag-consumer-') as folder:
             if item.name == 'cli':
                 cli = install_binary(item / PROGRAM, base / '诊断 工具', item / 'cjdiag.exe.manifest')
                 check_cli(cli, base, version)
+            elif item.name == 'arguments':
+                verify_arguments(output)
             elif item.name == 'decisions':
                 verify_choices(output)
             elif item.name == 'review':

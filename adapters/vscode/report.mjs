@@ -20,7 +20,9 @@ export function explain(text,result,version){
     for(const c of (d.clues??[]).slice(0,6))lines.push('  相关位置　行 '+c.line+'  '+visible(c.detail));
   }
   if(issues.length>32)lines.push('其余提示见编辑器问题面板。');
-  if(menu){
+  if(menu?.argument){
+    lines.push('','缺少一个参数',visible(menu.argument.question),visible(menu.argument.hint));
+  }else if(menu){
     lines.push('','可选的改法');
     for(const c of menu.choices)lines.push('  '+visible(c.title)+'　'+fragment(c.before)+' → '+fragment(c.after));
     lines.push('  未选择改法，原文没有改变。');
@@ -32,7 +34,8 @@ export function explain(text,result,version){
       lines.push('','第 '+(index+1)+' 轮  '+(index===preview.rounds.length-1?'复编通过':'仍有报错'));
       for(const c of plan.changes){
         const line=current.slice(0,c.start).split('\n').length;
-        const manual=selected && index===preview.rounds.length-1?'（用户选择）':'';
+        const manual=selected && index===preview.rounds.length-1?
+          (selected==='supply_argument'?'（用户填写）':'（用户选择）'):'';
         lines.push('  行 '+line+'  '+fragment(c.before)+' → '+fragment(c.after)+manual);
       }
       current=plan.changed;

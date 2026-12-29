@@ -11,7 +11,7 @@ private func usage(): Unit {
     println("  cjdiag --verify main.cj     另编译一份采用首条建议的副本")
     println("  cjdiag --verify-all main.cj 核对最多 8 处互不冲突的建议，合成一份副本编译")
     println("  cjdiag --review main.cj     逐轮复查后续错误，最多 3 轮、合计 8 处，不运行程序")
-    println("  cjdiag --review --ask main.cj    有不同改法时输入编号，不选直接回车")
+    println("  cjdiag --review --ask main.cj    选择改法或填写缺少的参数，留空取消")
     println("  cjdiag --review --choose=选项名 main.cj   明确选择一次，原文件不变")
     println("  cjdiag --diff --verify-all main.cj  额外显示改动行，可能含有私密内容")
     println("  cjdiag --json main.cj       输出结构化诊断，可与 --verify 合用")
@@ -102,6 +102,31 @@ private func showMenu(result: RepairReview): Unit {
     getStdOut().flush()
 }
 
+// Values are read from stdin, never placed on the command line. An explicitly
+// typed number 0 is an answer here, not a menu cancellation.
+private func readArgument(prompt: ArgumentPrompt): ?String {
+    println("调用在第 ${prompt.insertion.line} 行，声明在第 ${prompt.declaration.line} 行。")
+    println(prompt.question)
+    let hint = match (prompt.typeName) {
+        case "Bool" => "请输入 true 或 false。"
+        case "String" => "直接输入一行文字，最多 96 字节，不加引号，不含反斜杠或美元符号。"
+        case _ => "请输入 ${prompt.typeName} 范围内的十进制整数，0 也是有效值。"
+    }
+    println(hint + "按回车复编，留空取消。")
+    getStdOut().flush()
+    let input = getStdIn()
+    let buffer = Array<UInt8>(98, repeat: 0)
+    for (i in 0..buffer.size) {
+        if (input.read(buffer[i..i + 1]) != 1) { return Some("") }
+        if (buffer[i] == 10) {
+            let end = if (i > 0 && buffer[i - 1] == 13) { i - 1 } else { i }
+            if (end > 96) { return None }
+            try { return String.fromUtf8(buffer[0..end]) } catch (_: Exception) { return None }
+        }
+    }
+    None
+}
+
 // File mode only. Accept one decimal key, not free text, and never interpret
 // a prefix of a pasted string as a selection. A blank line or EOF cancels.
 private func readOption(count: Int64): Int64 {
@@ -174,6 +199,17 @@ main(args: Array<String>): Int64 {
     try {
         if (review) {
             var result = reviewSource(source)
+            if (ask && result.argument.isSome()) {
+                if (result.applied > 0) { println("已在临时副本试改 ${result.applied} 处。填写后可核对每轮变化。") }
+                let value = readArgument(result.argument.getOrThrow()) ??
+                    return failure(false, "参数应为有效的 UTF-8 单行文字，最多 96 字节。")
+                if (value.isEmpty()) { println("未填写，已保留原文。"); return 1 }
+                if (limitedText(Path(file), 65536) != source) {
+                    return failure(false, "文件已经变化，请重新检查后再填写。")
+                }
+                result = result.supply(source, value) ??
+                    return failure(false, "填写的值不符合参数类型或长度限制。请核对后重试。")
+            }
             if (ask && !result.choices.isEmpty()) {
                 let offers = result.choices
                 showMenu(result)
@@ -195,6 +231,7 @@ main(args: Array<String>): Int64 {
             if (machine) { println(result.toJson()) } else {
                 println("cjdiag ${cjdiagVersion()}  ·  逐轮复查")
                 println(result.toText(diff: diff))
+                if (result.argument.isSome()) { println("在 --review 后加 --ask 可以填写这个参数。") }
                 if (!result.choices.isEmpty()) {
                     println("在 --review 后加 --choose=选项名 可试编译一种改法。")
                 }

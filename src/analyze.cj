@@ -6,7 +6,7 @@ import std.collection.*
 public class Issue {
     Issue(public let diagnostic: Diagnostic, public let advice: Guidance, public let span: ?SourceRange,
           public let identifier: String, public let clues: Array<SourceClue>, public let suggestion: ?EditSuggestion,
-          private let offers!: Array<EditSuggestion> = []) {}
+          private let offers!: Array<EditSuggestion> = [], public let argument!: ?ArgumentPrompt = None) {}
 
     /** Optional alternatives only. Never selected by automatic planning. */
     public prop choices: Array<EditSuggestion> { get() { offers.clone() } }
@@ -135,7 +135,11 @@ public class OfflineAnalyzer {
             let options: Array<EditSuggestion> = if (allowFix && result.diagnostics.size == 1 && suggestion.isNone()) {
                 planner.choices(at, d, name, clues, spans[issues.size])
             } else { [] }
-            issues.add(Issue(d, advice, spans[issues.size], name, clues, suggestion, offers: options))
+            let prompt: ?ArgumentPrompt = if (allowFix && result.diagnostics.size == 1 && suggestion.isNone() &&
+                options.isEmpty() && context.enabled && d.code == "sema_wrong_number_of_arguments") {
+                missingArgument(source, positions, context.tokens, at, d, spans[issues.size], clues)
+            } else { None }
+            issues.add(Issue(d, advice, spans[issues.size], name, clues, suggestion, offers: options, argument: prompt))
         }
         Analysis(result, issues.toArray(), report, editorDiagnostics(positions, file, result))
     }

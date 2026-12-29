@@ -67,7 +67,7 @@ def main():
             'Check the editor adapter against this library version')
     dest.mkdir(parents=True)
     copy(ROOT / 'LICENSE', dest / 'LICENSE', ROOT)
-    for name in ['package.json', 'editor.mjs', 'vscode/inspect.mjs', 'vscode/controller.mjs',
+    for name in ['package.json', 'editor.mjs', 'argument.mjs', 'vscode/inspect.mjs', 'vscode/controller.mjs',
                  'vscode/examples.mjs', 'vscode/report.mjs', 'vscode/extension.cjs']:
         copy(CODE / name, dest / name, CODE)
     copy(CODE / 'vscode/README.md', dest / 'README.md', CODE)

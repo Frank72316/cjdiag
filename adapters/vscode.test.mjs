@@ -15,6 +15,7 @@ test('Win64 packaging and auto-activation are limited to explicit commands',asyn
   assert.equal(p.capabilities.untrustedWorkspaces.supported,false);
   assert.equal(p.capabilities.virtualWorkspaces.supported,false);
   assert.deepEqual(p.activationEvents,[]);
+  for(const file of ['editor.mjs','argument.mjs','vscode/*.cjs','vscode/*.mjs','runtime/**/*'])assert.ok(p.files.includes(file),file);
   assert.equal(p.dependencies,undefined);
   assert.equal(p.contributes.configuration,undefined);
   const names=p.contributes.commands.map(c=>c.command);
@@ -23,7 +24,7 @@ test('Win64 packaging and auto-activation are limited to explicit commands',asyn
   assert.ok(sdk.includes('version = "'+VERSION+'"'));
 });
 test('examples are small nonempty Cangjie single files, command-line content stays data',()=>{
-  assert.equal(examples.length,5);
+  assert.equal(examples.length,6);
   for(const e of examples)validate(e.source,null);
   for(const bad of [null,'',' \n','\0','a\udfff','中'.repeat(21846)])assert.throws(()=>validate(bad,null));
   validate('a'.repeat(65536),'print_text');

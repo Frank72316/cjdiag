@@ -24,7 +24,9 @@ def run():
         manifest = json.loads(z.read('extension/package.json'))
         if manifest['name'] != 'cjdiag' or manifest['publisher'] != 'cjdiag-team':
             raise SystemExit('Not the expected extension')
-        for f in ['editor.mjs', 'vscode/extension.cjs', 'vscode/inspect.mjs', 'vscode/controller.mjs', 'vscode/report.mjs', 'vscode/examples.mjs']:
+        for f in ['editor.mjs', 'argument.mjs', 'vscode/extension.cjs', 'vscode/inspect.mjs', 'vscode/controller.mjs', 'vscode/report.mjs', 'vscode/examples.mjs']:
+            if 'extension/' + f not in z.namelist():
+                raise SystemExit('Missing runtime source in the VSIX. Check package.json files: ' + f)
             if z.read('extension/' + f) != (ROOT / 'adapters' / f).read_bytes():
                 raise SystemExit('Rebuild the VSIX. Unexpected extension source: ' + f)
     cli = shutil.which('code.cmd') if os.name == 'nt' else None

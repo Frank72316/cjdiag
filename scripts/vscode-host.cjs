@@ -211,6 +211,38 @@ async function run(){
     assert.ok(!note.includes(__dirname));
     await cmd('workbench.action.revertAndCloseActiveEditor');
     log('PASS human-readable receipt in a fresh unsaved tab');
+    const pair='func add(a: Int64, b: Int64): Int64 {a+b}\nmain(){println(add(2))}';
+    const missing=await open('少一个参数.cj',pair);
+    await pick('cjdiag.check',-1,()=>diagnostic(missing).length>0);
+    assert.equal(missing.getText(),pair);
+    assert.equal(missing.isDirty,false);
+    const d=diagnostic(missing)[0];
+    assert.ok(d.relatedInformation?.some(info=>info.location.range.start.line===0));
+    const offered=await cmd('vscode.executeCodeActionProvider',missing.uri,d.range,'quickfix');
+    assert.ok(offered.some(x=>x.title.includes('填写缺少的参数')));
+    log('PASS missing parameter prompt, cancel, quick fix and related declaration');
+    // No OS keyboard or clipboard is used. Execute typed values through the
+    // installed adapter in this actual extension host and isolated runtime.
+    const adapter=await import(require('node:url').pathToFileURL(path.join(ext.extensionPath,'vscode','inspect.mjs')).href);
+    const report=await adapter.inspect(ext.extensionPath,pair);
+    assert.equal(report.menu.argument.parameter,'b');
+    assert.equal(report.menu.argument.typeName,'Int64');
+    assert.equal(report.preview,null);
+    await assert.rejects(adapter.inspectAnswer(ext.extensionPath,pair,report,'a+1'));
+    await assert.rejects(adapter.inspectAnswer(ext.extensionPath,pair+' ',report,'3'));
+    for(const n of ['3','0']){
+      const answer=await adapter.inspectAnswer(ext.extensionPath,pair,report,n);
+      assert.equal(answer.state,'verified');
+      assert.equal(answer.preview.changed,pair.replace('add(2)','add(2, '+n+')'));
+      assert.equal(answer.selected,'supply_argument');
+    }
+    const wide=pair.replace('add(2)','add（2）');
+    const again=await adapter.inspect(ext.extensionPath,wide);
+    const filled=await adapter.inspectAnswer(ext.extensionPath,wide,again,'-6');
+    assert.equal(filled.rounds,2);
+    assert.equal(filled.preview.changed,pair.replace('add(2)','add(2, -6)'));
+    assert.equal(fs.readFileSync(missing.uri.fsPath,'utf8'),pair);
+    log('PASS installed adapter fills 3, 0 and -6, rejects invalid and stale input, no writes');
     log('DONE');
   }catch(e){log(String(e.stack||e));throw e;}
 }

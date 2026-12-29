@@ -2,7 +2,7 @@
   "name": "cjdiag",
   "displayName": "cjdiag · 仓颉离线查错",
   "description": "手动检查仓颉单文件，在问题面板读中文原因。选择改法、复编临时副本，核对差异后再使用。",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "cjdiag-team",
   "engines": {
     "vscode": "^1.96.0"
@@ -152,6 +152,7 @@
   },
   "files": [
     "editor.mjs",
+    "argument.mjs",
     "vscode/*.cjs",
     "vscode/*.mjs",
     "runtime/**/*",

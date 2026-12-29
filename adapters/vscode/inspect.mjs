@@ -5,9 +5,9 @@ import {tmpdir} from 'node:os';
 import {createReadStream} from 'node:fs';
 import {lstat,mkdtemp,readFile,realpath,rm,stat} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
-import {previewChoices,previewReview,utf16Offsets} from '../editor.mjs';
+import {previewArgument,previewChoices,previewReview,utf16Offsets} from '../editor.mjs';
 
-export const VERSION='0.12.0';
+export const VERSION='0.13.0';
 const MAX_BYTES=65536, MAX_REPLY=4*1024*1024;
 const invalid=()=>new Error('检查结果不完整，未提供改法。请重新检查或重新安装完整扩展。');
 const aborted=()=>Object.assign(new Error('已取消检查。'),{name:'AbortError'});
@@ -83,8 +83,8 @@ export function decode(text,selected,status,report){
     preview=previewReview(text,text,report,selected);
     if(!preview)throw invalid();
   }else if(report.state==='needs_input' && selected===null){
-    menu=previewChoices(text,text,report);
-    if(menu?.choices.some(c=>!clean(c.title)||!clean(c.reason)))throw invalid();
+    menu=previewChoices(text,text,report) ?? previewArgument(text,text,report);
+    if(menu?.choices?.some(c=>!clean(c.title)||!clean(c.reason)))throw invalid();
   }else if(!['already_passed','needs_input','round_limit','limit_exceeded','overlap','cycle','stale','too_large',
              'incomplete','unsupported','not_applicable'].includes(report.state))throw invalid();
   const last=report.rounds.at(-1)?.verification?.issues?.find(i=>i?.severity==='error');
@@ -106,18 +106,40 @@ export function spanForIssue(text,issue){
 
 export async function inspect(root,text,selected=null,signal){
   validate(text,selected);
+  const args=['--stdin','--review','--json'];
+  if(selected!==null)args.push('--choose='+selected);
+  return call(root,text,args,(status,report)=>decode(text,selected,status,report),signal);
+}
+
+// A filled argument is a private value, never a CLI flag. Check only the
+// resulting draft, once, without issuing any more automatic repair attempts.
+export async function inspectAnswer(root,text,initial,value,signal){
+  validate(text,null);
+  const draft=initial?.menu?.propose?.(text,value);
+  if(!draft || !initial.menu.argument || initial.state!=='needs_input')throw invalid();
+  const result=await call(root,draft.changed,['--stdin','--json'],(status,report)=>{
+    if(report?.schemaVersion!==1 || report.executed!==false || report.verificationRequested!==false ||
+       report.verification!==null || report.appliedCount!==0 || report.planState!=='not_requested')throw invalid();
+    return decode(draft.changed,null,status,{schemaVersion:1,mode:'review',original:report.original,executed:false,
+      rounds:[],maxRounds:3,appliedCount:0,state:status===0?'already_passed':'needs_input'});
+  },signal);
+  const ok=result.state==='already_passed';
+  return {issues:initial.issues,state:ok?'verified':'needs_input',preview:ok?draft:null,
+    menu:null,selected:'supply_argument',count:initial.count+1,rounds:initial.rounds+1,
+    last:ok?null:result.issues.find(i=>i.severity==='error')??null};
+}
+
+async function call(root,text,args,interpret,signal){
   signal?.throwIfAborted();
   const {program,sdk,dir}=await runtime(root);
   signal?.throwIfAborted();
-  const args=['--stdin','--review','--json'];
-  if(selected!==null)args.push('--choose='+selected);
   const parent=await realpath(tmpdir());
   const temp=await mkdtemp(join(parent,'cjdiag-vscode-'));
   try{
     signal?.throwIfAborted();
     const env={...compilerEnv(sdk),TEMP:temp,TMP:temp,TMPDIR:temp};
     return await invoke(program,args,{shell:false,windowsHide:true,cwd:dir,env,stdio:['pipe','pipe','pipe']},
-                        text,selected,signal);
+                        text,interpret,signal);
   }finally{
     // Normal exit cleans the checker's own workspace. A crash may leave
     // children in this invocation's private directory. Never sweep other runs.
@@ -127,7 +149,7 @@ export async function inspect(root,text,selected=null,signal){
   }
 }
 
-function invoke(program,args,options,text,selected,signal){
+function invoke(program,args,options,text,interpret,signal){
   return new Promise((resolve,reject)=>{
     let done=false,bytes=0;
     const chunks=[];
@@ -162,7 +184,7 @@ function invoke(program,args,options,text,selected,signal){
       try{
         const parsed=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks)));
         if(status===2 || parsed?.error)throw invalid();
-        finish(null,decode(text,selected,status,parsed));
+        finish(null,interpret(status,parsed));
       }catch{finish(invalid());}
     });
     child.stdin.end(Buffer.from(text,'utf8'));

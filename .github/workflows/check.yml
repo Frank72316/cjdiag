@@ -47,6 +47,12 @@ jobs:
           source "$RUNNER_TEMP/sdk/cangjie/envsetup.sh"
           python3 scripts/check-choices.py --editor "$RUNNER_TEMP/choice-inputs.json" | tee -a "$GITHUB_STEP_SUMMARY"
           node scripts/check-choice-editor.mjs "$RUNNER_TEMP/choice-inputs.json" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Test explicit arguments and replay checked drafts in the editor
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/sdk/cangjie/envsetup.sh"
+          python3 scripts/check-arguments.py --interop "$RUNNER_TEMP/argument-inputs.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/check-argument-editor.mjs "$RUNNER_TEMP/argument-inputs.json" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Check editor coordinates with alternate source layouts
         shell: bash
         run: |

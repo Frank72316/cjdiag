@@ -24,5 +24,9 @@ export const examples = [
   {label:'函数声明与实参',detail:'留意调用处的 three 与第一行的 n 有什么关系。',source:`func square(n: Int64): Int64 { n * n }
 main() {
     println(square(three))
+}`},
+  {label:'缺少一个参数',detail:'要计算 2 + 3。确认 2 是第一个加数，再填入第二个加数。',source:`func add(a: Int64, b: Int64): Int64 { a + b }
+main() {
+    println(add(2))
 }`}
 ];

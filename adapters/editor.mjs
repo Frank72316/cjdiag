@@ -1,6 +1,7 @@
 // Optional browser / Node.js adapter for Analysis.toJson() schemaVersion 1.
 // It never edits a document. Pair the report with the exact compiled snapshot.
 // A range is half-open and expressed in zero-based UTF-16 line coordinates.
+import {argumentPrompt} from './argument.mjs';
 const validText = s => typeof s==='string' && !/[\0\uD800-\uDFFF]/u.test(s);
 const index = n => Number.isSafeInteger(n) && n>=0;
 
@@ -163,10 +164,31 @@ function walkReview(snapshot,current,report,paused,selected) {
   if (count!==report.appliedCount || (selected!==null)!==chosen) return null;
   if (paused) {
     if (count>=8 || rounds.length>=report.maxRounds) return null;
+    if(paused==='argument'){
+      const argument=argumentPrompt(changed,changed,view);
+      if(!argument || view.libraryVersion!==report.original?.libraryVersion)return null;
+      // A draft must still be independently compiled. Keep earlier edits
+      // bound to the same snapshot and never expose a generic edit command.
+      return Object.freeze({argument,propose(text,value){
+        if(text!==snapshot)return null;
+        const edit=argument.edit(changed,value);
+        if(!edit)return null;
+        const copy=changed.slice(0,edit.start)+edit.after+changed.slice(edit.end);
+        if(seen.has(copy) || !small(copy))return null;
+        const prior=rounds.map(p=>({changed:p.changed,changes:p.changes.map(c=>({...c}))}));
+        return {rounds:[...prior,{changed:copy,changes:[edit]}],changed:copy};
+      }});
+    }
     const choices=menu(changed,view);
     return choices ? {rounds,choices} : null;
   }
   return analysis(view,true) ? {rounds,changed} : null;
+}
+
+/** Only when the last checked copy needs one explicit argument.
+ *  propose(currentText, answer) returns a DRAFT, not a compile result. */
+export function previewArgument(snapshot,current,report) {
+  return walkReview(snapshot,current,report,'argument',null);
 }
 
 /** Display options from a paused review without selecting any of them.

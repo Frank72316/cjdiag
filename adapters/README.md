@@ -4,7 +4,7 @@
 
 ## 在网页或编辑器中预览一个改法
 
-已有仓颉应用的 `Analysis.toJson()` 时，可直接复制 [editor.mjs](editor.mjs)。这个小文件处理坐标换算、单处与多轮预览及用户选择，兼容浏览器与 Node.js，不需要 npm 安装。仓颉代码直接用 `EditSuggestion.applyTo` 即可。以下接口对应 cjdiag v0.12.0。
+已有仓颉应用的 `Analysis.toJson()` 时，请同时复制 [editor.mjs](editor.mjs) 和 [argument.mjs](argument.mjs)。这两个小文件处理坐标换算、单处与多轮预览及用户选择，兼容浏览器与 Node.js，不需要 npm 安装。仓颉代码直接用 `EditSuggestion.applyTo` 即可。以下接口对应 cjdiag v0.13.0。
 
 ## 把建议用在正确的副本上
 
@@ -14,7 +14,7 @@
 import { previewSuggestion } from './editor.mjs'
 
 function preview(report, original, current) {
-  if (report.schemaVersion !== 1 || report.libraryVersion !== '0.12.0' ||
+  if (report.schemaVersion !== 1 || report.libraryVersion !== '0.13.0' ||
       report.status !== 'compile_failed' || report.parseState !== 'complete') return null
   const issue = report.issues.find(x => x.severity === 'error')
   const edit = issue?.suggestion
@@ -84,3 +84,25 @@ if (menu) {
 ```
 
 这里的 `editor`、`askUser`、`reviewWithChoice` 和 `showDiff` 由宿主提供。`reviewWithChoice` 将固定的 `--review --stdin --json` 和单独的 `--choose=选项名` 参数传给本地受信任程序，通过标准输入传入最初快照，不拼接 shell 命令。宿主还应绑定文档 URI、版本和请求序号。最后校验使用自己保存的用户选择，不能把结果中的 `selected` 直接当成授权。仅用于显示差异，保存或运行仍应另外确认。
+
+## 少传一个参数时先问使用者
+
+传入 `--review --json` 返回的整份记录。普通编号菜单和填空分开处理，数字 `0` 也是一个有效的填写值。这里的 `readCurrent`、`askUser` 和 `compileCopy` 由宿主实现。
+
+```js
+import {previewArgument} from './editor.mjs';
+
+const step = previewArgument(snapshot, readCurrent(), report);
+if (step) {
+  const answer = await askUser(step.argument.question, step.argument.hint);
+  const draft = step.propose(readCurrent(), answer);
+  if (draft) {
+    const checked = await compileCopy(draft.changed);
+    if (snapshot === readCurrent() && checked.status === 'compile_passed') {
+      showReadOnlyDiff(snapshot, draft.changed);
+    }
+  }
+}
+```
+
+手动取消、输入越界、原文改变和不支持的诊断都不会得到草稿。实际应用还须核对文档标识与版本，等待中切换文档或取消时丢弃结果。可参考[VS Code 接入](vscode/inspect.mjs)。

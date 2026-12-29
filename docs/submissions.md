@@ -95,3 +95,9 @@
 Doctor 提交 `635e917e89fafdbbb8301e2c16ec1d845aaf52bd` 于 2026-12-29 北京时间 20:16:51 接入 v0.12.0，提供显式选择、离线包与可导出实测记录。GitCode、GitHub main 均已精确核对。20:17:13 创建的 [Doctor 主检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52518755888)和[接入检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52518755904)均通过。20:17:25 完成两项目、四个远端、库正式标签和共同记录的核查。未留存精确上传完成时间。
 
 包含本段的提交新增可选的 VS Code 扩展。正式包经隔离配置安装、实际宿主复验和全部 232 个包内文件比对。该次本机生成的安装包 SHA-256 为 `66f5abd82202ae118be87934e753fa230200393ca401c4ce483d30749b06c220`，供本批次交付核对。重新编译的文件摘要可能不同。
+
+cjdiag 提交 `8ad3e1a9a1473cd60a282c5680de7857725319b4` 于 2026-12-29 北京时间 20:32:57 增加离线编辑器扩展。GitCode、GitHub main 已核对一致。[20:33:17 创建的 push 检查](https://github.com/Frank72316/cjdiag/actions/runs/52521445092)通过。北京时间 20:40:34 创建独立的附注标签 `vscode-v0.1.0`，两端均已核对到上述提交，未移动已有 `v0.12.0`。未留存平台精确上传完成时间。
+
+Doctor 提交 `430a402423406b42975896939b09e11e5e8571fa` 于 2026-12-29 北京时间 20:51:42 增加开源库独立入口和离线工程包，并修正慢速加载时仍能点击上一份历史记录的问题。GitCode 主仓与 GitHub 同步副本均已核对。20:52:10 创建的 [Doctor 主检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52524588445)和[库接入检查](https://github.com/Frank72316/cangjie-code-doctor/actions/runs/52524588624)通过。20:52:17 完成四个远端、库与扩展标签和共同进度记录核查。未留存平台精确上传完成时间。
+
+包含本段的提交增加 cjdiag 0.13.0 和 VS Code 扩展 0.2.0 的源码及验收用例。空白配置下测试并核对 233 个安装文件。该次 Windows x64 安装包 SHA-256 为 `64e7b5c6eb6bf6648c300c07f7ee40452d6921e27cb45d25a52b5b5d8fa1c673`，用于核对本批交付，重新构建的文件摘要可能不同。

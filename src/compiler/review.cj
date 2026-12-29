@@ -32,6 +32,23 @@ public class RepairReview {
         }
     }
 
+    /** A single final parameter the user can supply after checking the order. */
+    public prop argument: ?ArgumentPrompt {
+        get() {
+            if (state != "needs_input" || history.size >= maxRounds || applied >= 8 || last.issues.size != 1 ||
+                (!history.isEmpty() && !history[history.size - 1].selected.isEmpty())) { return None }
+            last.issues[0].argument
+        }
+    }
+
+    /** A value must be explicitly supplied. Stale input does not start cjc. */
+    public func supply(source: String, value: String): ?RepairReview {
+        if (source != snapshot) { return None }
+        let prompt = argument ?? return None
+        let plan = planArgument(prompt, candidate, value) ?? return None
+        compileSelection(plan, "supply_argument")
+    }
+
     /**
      * Compile one explicitly chosen alternative on the paused copy. Never
      * execute it or write the source. Stale input and unknown keys return
@@ -40,6 +57,10 @@ public class RepairReview {
     public func choose(source: String, kind: String): ?RepairReview {
         if (source != snapshot || choices.isEmpty()) { return None }
         let plan = planChoice(last, candidate, kind) ?? return None
+        compileSelection(plan, kind)
+    }
+
+    private func compileSelection(plan: RepairPlan, kind: String): ?RepairReview {
         let next = plan.applyTo(candidate) ?? return None
         if (next == snapshot || next == candidate) { return None }
         let checked = checkSource(next).original
@@ -85,7 +106,8 @@ public class RepairReview {
                 case _ => "没有可靠的编译结果"
             }
             rows.add("\n第 ${i + 1} 轮  ·  " + next)
-            if (!step.selected.isEmpty()) { rows.add("已按你的选择复编  " + step.selected) }
+            if (step.selected == "supply_argument") { rows.add("已按你填写的参数复编。") }
+            else if (!step.selected.isEmpty()) { rows.add("已按你的选择复编  " + step.selected) }
             for (edit in step.plan.edits) {
                 let action = if (edit.kind == "input_symbol" && edit.after == " ") {
                     "全角空格 → 普通空格"
@@ -121,6 +143,7 @@ public class RepairReview {
                     " → " + brief(offer.after) + "  " + brief(offer.reason))
             }
         }
+        if (let Some(q) <- argument) { rows.add("\n" + q.question) }
         rows.add("原文件未改写，程序未运行。")
         String.join(rows.toArray(), delimiter: "\n")
     }

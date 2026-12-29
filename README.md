@@ -17,6 +17,8 @@ python3 scripts/build-cli.py --out ../cjdiag-bin
 
 **看到“找不到 three”，接着怎么做？** 如果代码是 `println(three)`，`--review` 会同时列出输出数字 3 和显示单词 three 的写法。运行 `cjdiag --review --ask --diff word.cj`，输入 `1` 选数字或 `2` 选单词，回车保留原文。如果想读变量，就保留原文，手动检查声明。[看选择示例、数组越界和条件判断](docs/choices.md)
 
+**函数少传了一个参数？** 运行 `cjdiag --review --ask --diff add.cj`。核对声明后填入 `3`，看 `add(2)` 变成 `add(2, 3)`，再确认复编结果。[试一次补参数](docs/arguments.md)
+
 **要在自己的仓颉工程里查错？** 下面用 `cjdiag.compiler` 直接检查一段源码。已经有编译器 JSON 时，只需 `import cjdiag.*` 做[纯解析](docs/quickstart.md)，这条路径不会启动编译器。
 
 ## 第一次用，从空项目开始
@@ -26,7 +28,7 @@ python3 scripts/build-cli.py --out ../cjdiag-bin
 **第一步，添加一行依赖。** 打开 `cjpm.toml`，找到已有的 `[dependencies]`，把下面一行放在它下方。仅当文件里没有这个区段时才新增区段标题。
 
 ```toml
-cjdiag = { git = "https://gitcode.com/A72316/cjdiag.git", tag = "v0.12.0" }
+cjdiag = { git = "https://gitcode.com/A72316/cjdiag.git", tag = "v0.13.0" }
 ```
 
 首次使用 Git 地址需要联网。完全离线时，解压本仓库到项目的同级目录 `cjdiag`，将上面那一行换成 `cjdiag = { path = "../cjdiag" }`。
@@ -82,12 +84,13 @@ three 在这里会被当作变量名，而 count 需要 Int64 整数。如果你
 | 对象类型、命中理由和候选声明 | `view.signatures.evidence` |
 | 整次编译的状态和原始主诊断字段 | `view.result` |
 
-## 项目里的十个独立示例
+## 项目里的十一个独立示例
 
 从仓库根目录进入下列任一目录后运行 `cjpm run`。Windows 目录含中文时可以在根目录运行 `./scripts/check.ps1`，脚本会在临时目录构建和检查全部示例。
 
 | 目录 | 用途 |
 | --- | --- |
+| [arguments](examples/arguments) | 少传参数时确认顺序，填入最后一个值，复编副本，保留原文 |
 | [decisions](examples/decisions) | 明确要显示英文单词，选择后复编，拒绝在已改过的正文上沿用旧结果 |
 | [review](examples/review) | 多轮检查、逐行差异和编译通过后的候选副本，拒绝过期内容 |
 | [cli](examples/cli) | 检查自己的单个 `.cj` 文件，可选重新编译建议副本，支持管道和 JSON |

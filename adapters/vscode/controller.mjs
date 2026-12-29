@@ -1,7 +1,7 @@
 import {basename} from 'node:path';
 import {utf16Offsets} from '../editor.mjs';
 import {explain} from './report.mjs';
-import {inspect,spanForIssue,validate,VERSION} from './inspect.mjs';
+import {inspect,inspectAnswer,spanForIssue,validate,VERSION} from './inspect.mjs';
 import {examples} from './examples.mjs';
 
 const SCHEME='cjdiag-preview';
@@ -43,11 +43,11 @@ export function register(v,context){
     void key('exampleActive',doc && examplesOpen.has(doc));
     void key('hasPreview',ok);
     void key('hasSession',valid);
-    void key('hasChoice',valid && s.menu);
+    void key('hasChoice',valid && Boolean(s.menu));
     if(!valid){status.hide();return;}
     const r=s.result;
     status.text=ok?'$(diff) cjdiag · 查看或采用 '+r.count+' 处修改':
-      s.menu?'$(list-selection) cjdiag · 选择改法':r.state==='already_passed'?
+      s.menu?.argument?'$(edit) cjdiag · 填写缺少的参数':s.menu?'$(list-selection) cjdiag · 选择改法':r.state==='already_passed'?
       '$(check) cjdiag · 编译通过':'$(warning) cjdiag · 查看报错';
     status.tooltip=ok?'复编通过，尚未运行。可打开新副本或确认修改。':'查看当前文件的诊断和可用操作';
     status.show();
@@ -135,7 +135,10 @@ export function register(v,context){
       result=await ui.withProgress({location:v.ProgressLocation.Notification,cancellable:true,
         title:choice?'cjdiag · 复编所选副本':'cjdiag · 只编译临时副本，不执行程序'},async (_,cancellation)=>{
         const sub=cancellation.onCancellationRequested(()=>controller.abort());
-        try{return await inspect(context.extensionPath,s.text,choice,controller.signal);}
+        try{
+          if(choice?.kind==='supply_argument')return await inspectAnswer(context.extensionPath,s.text,s.initial,choice.value,controller.signal);
+          return await inspect(context.extensionPath,s.text,choice,controller.signal);
+        }
         finally{sub.dispose();}
       });
       if(!same(s) || controller.signal.aborted)return;
@@ -175,6 +178,17 @@ export function register(v,context){
 
   async function choose(s){
     if(!here(s) || !s.menu)return stale();
+    if(s.menu.argument){
+      const {question,hint,callLine,declarationLine}=s.menu.argument;
+      const answer=await ui.showInputBox({
+        title:'cjdiag · '+question,placeHolder:hint,
+        prompt:'第 '+callLine+' 行调用，第 '+declarationLine+' 行声明。请先核对原有参数。留空或 Esc 取消，只复编副本。',
+        validateInput:value=>value && !s.menu.propose(s.text,value)?hint+' 请核对输入和长度。':undefined
+      });
+      if(!answer)return;
+      if(!here(s))return stale();
+      return compile(s,{kind:'supply_argument',value:answer});
+    }
     const choices=s.menu.choices;
     const kind=choices[0].kind;
     const question=kind.startsWith('if_')?'什么情况下进入 if 分支？':
@@ -249,7 +263,7 @@ export function register(v,context){
       actions.push({label:'查看修复前后对比',detail:'左边是原文，右边是复编通过的只读副本。',run:diff});
       if(manualSave(s))actions.push({label:'确认应用到原编辑框…',detail:'需要再次确认。可一次撤销。',run:apply});
     }
-    if(s.menu)actions.push({label:s.result.preview?'换一种改法':'选择改法',detail:'按原始文本重新复编。',run:choose});
+    if(s.menu)actions.push({label:s.menu.argument?(s.result.preview?'重新填写参数':'填写缺少的参数'):s.result.preview?'换一种改法':'选择改法',detail:'按原始文本重新复编。',run:choose});
     actions.push({label:'打开本次检查说明',detail:'在新文本页查看当前提示、依据和逐轮改动。',run:report});
     actions.push(...s.items.map((d,i)=>({label:'第 '+(d.range.start.line+1)+' 行　'+d.message.split('\n')[0],
       detail:d.message.split('\n').slice(1).join(' '),run:()=>locate(s,i)})));
@@ -274,7 +288,7 @@ export function register(v,context){
     return compile(s);
   }
   async function example(){
-    const picked=await prompt(examples,'cjdiag · 试试这五个小程序','选一个示例，在新编辑框里打开并检查。');
+    const picked=await prompt(examples,'cjdiag · 试试这六个小程序','选一个示例，在新编辑框里打开并检查。');
     if(!picked || !trusted())return;
     const language=(await languages.getLanguages()).find(id=>id.toLowerCase()==='cangjie')??'plaintext';
     const doc=await workspace.openTextDocument({language,content:picked.source});
@@ -304,7 +318,7 @@ export function register(v,context){
       const s=sessions.get(doc);
       if(!same(s) || !s.items.some(x=>x.range.intersection(selection)))return [];
       const items=[['review','查看报错与依据']];
-      if(s.menu)items.unshift(['choose','选择原意后复编…']);
+      if(s.menu)items.unshift(['choose',s.menu.argument?'填写缺少的参数后复编…':'选择原意后复编…']);
       if(s.result.preview)items.unshift(['diff','核对复编通过的改法']);
       return items.map(([id,label])=>{
         const action=new v.CodeAction('cjdiag · '+label,fix);

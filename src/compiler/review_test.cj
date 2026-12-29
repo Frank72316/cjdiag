@@ -82,3 +82,27 @@ func explicitChoicesAreBoundToThePausedSnapshotAndRoundBudget(): Unit {
     @Expect(short.choices.isEmpty())
     @Expect(short.choose(source, "print_number").isNone())
 }
+
+@Test
+func explicitArgumentAfterPunctuationHasOneCompileAndHonorsRoundBudget(): Unit {
+    let source = "func add(a: Int64, b: Int64): Int64 {a+b}\nmain(){println(add（2）)}"
+    let paused = reviewSource(source)
+    @Expect(paused.state, "needs_input")
+    @Expect(paused.argument.isSome())
+    @Expect(paused.choices.isEmpty())
+    @Expect(paused.verifiedCopy(source).isNone())
+    @Expect(paused.choose(source, "supply_argument").isNone())
+    @Expect(paused.supply(source, "3 + 5").isNone())
+    @Expect(paused.supply(source + " ", "5").isNone())
+    let result = paused.supply(source, "5").getOrThrow()
+    @Expect(result.state, "verified")
+    @Expect(result.rounds.size, 2)
+    @Expect(result.rounds[1].selected, "supply_argument")
+    @Expect(result.verifiedCopy(source).getOrThrow(), source.replace("add（2）", "add(2, 5)"))
+    @Expect(result.verifiedCopy(source + " ").isNone())
+    @Expect(result.supply(source, "6").isNone())
+    @Expect(!result.toJson().contains("println"))
+    let capped = reviewSource(source, maxRounds: 1)
+    @Expect(capped.argument.isNone())
+    @Expect(capped.supply(source, "5").isNone())
+}

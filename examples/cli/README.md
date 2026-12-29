@@ -2,7 +2,9 @@
 
 这是 [cjdiag.compiler](../../docs/compiler.md) 的独立命令行示例。它会在临时目录启动你指定的 SDK 编译器。纯解析入口 `cjdiag.diagnose` 无需调用编译器。只检查自己信任的单文件程序。不能用它代替运行陌生代码所需的隔离环境。
 
-遇到 `println(three)` 时，运行 `cjdiag --review --ask --diff word.cj`，看清改法后输入编号即可试编。直接回车或输入 `0` 取消。脚本可改用 `cjdiag --review --choose=print_text --diff word.cj` 来选择显示单词。`--ask` 需要文件路径，不能与 `--json`、`--choose`、`--demo` 或标准输入源码一起使用。用户没有选择时，工具保留原文。仅接受本次提供的一项。[更多例子](../../docs/choices.md)
+遇到 `println(three)` 时，运行 `cjdiag --review --ask --diff word.cj`，看清改法后输入编号即可试编。在编号菜单中，直接回车或输入 `0` 取消。脚本可改用 `cjdiag --review --choose=print_text --diff word.cj` 来选择显示单词。`--ask` 需要文件路径，不能与 `--json`、`--choose`、`--demo` 或标准输入源码一起使用。用户没有选择时，工具保留原文。仅接受本次提供的一项。[更多例子](../../docs/choices.md)
+
+同一条 `--review --ask --diff` 命令也能处理[少传一个参数](../../docs/arguments.md)。按提示填值，工具复编副本并显示变化。填参数时 `0` 是数字零，留空才取消。输入不会作为命令行选项传递。
 
 ## 在 Windows 上第一次使用
 

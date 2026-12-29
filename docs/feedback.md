@@ -48,3 +48,7 @@
 ## 0.12.0 的可选改法
 
 当一条确定位置的报错有多种合理意图时，`issues[i].suggestion` 保持 `null`。可选字段 `issues[i].choices` 使用与建议相同的范围、原文和修改后文本，并用 `kind` 区分含义，条目互斥。没有选择时省略此字段。所有默认预览和合并规则继续忽略这些条目。参见[用户选定与复编](choices.md)。
+
+## 可选的填参信息
+
+从 0.13.0 起，符合条件的单项诊断可附带 `argument`。其中 `functionName` 是调用的函数名，`parameter` 和 `typeName` 是最后一个形参的名字和类型，`ordinal` 从 1 开始。形参名起点 `declaration` 与插入点 `insertion` 都具有从 0 开始的 `line` 和 UTF-16 `character`，只对应产生该诊断的文本。没有此字段时不要自行猜测。缺少的值由使用者填写，此问题不会作为自动改动出现在 LSP 动作中。见[填参示例](arguments.md)。

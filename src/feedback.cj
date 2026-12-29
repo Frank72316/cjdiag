@@ -3,7 +3,7 @@ package cjdiag
 import std.collection.*
 
 /** Version of the library creating a report, independent of the project's SDK. */
-public func cjdiagVersion(): String { "0.12.0" }
+public func cjdiagVersion(): String { "0.13.0" }
 
 private func countLiteral(text: String): Bool {
     if (text.isEmpty() || text.size > 8) { return false }
@@ -134,6 +134,11 @@ private func feedbackIssue(issue: Issue): String {
     let extra = if (choices.isEmpty()) { "" } else {
         ",\"choices\":[" + String.join(choices.toArray(), delimiter: ",") + "]"
     }
+    let prompt = if (let Some(q) <- issue.argument) {
+        ",\"argument\":{\"functionName\":" + jsonString(q.functionName) + ",\"parameter\":" +
+        jsonString(q.parameter) + ",\"typeName\":" + jsonString(q.typeName) + ",\"ordinal\":${q.ordinal}" +
+        ",\"declaration\":" + feedbackPosition(q.declaration) + ",\"insertion\":" + feedbackPosition(q.insertion) + "}"
+    } else { "" }
     let span = if (let Some(s) <- issue.span) {
         "{\"start\":" + feedbackPosition(s.start) + ",\"end\":" + feedbackPosition(s.end) +
         ",\"fromHint\":${s.fromHint}}"
@@ -143,7 +148,7 @@ private func feedbackIssue(issue: Issue): String {
     ",\"matched\":${issue.advice.matched},\"identifier\":" + jsonString(issue.identifier) +
     ",\"title\":" + jsonString(issue.title) + ",\"reason\":" + jsonString(issue.reason) +
     ",\"action\":" + jsonString(issue.action) + ",\"clues\":[" +
-    String.join(clues.toArray(), delimiter: ",") + "],\"suggestion\":" + feedbackSuggestion(issue.suggestion) + extra + "}"
+    String.join(clues.toArray(), delimiter: ",") + "],\"suggestion\":" + feedbackSuggestion(issue.suggestion) + extra + prompt + "}"
 }
 
 private func feedbackCall(call: SignatureEvidence): String {
